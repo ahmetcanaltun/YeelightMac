@@ -1,0 +1,22 @@
+# macOS
+.DS_Store
+*.swp
+*~
+
+# Xcode
+*.xcodeproj
+*.xcworkspace
+xcuserdata/
+DerivedData/
+build/
+*.app
+
+# Tuist
+.tuist-bin/
+Tuist/Dependencies/
+
+# Python (artık kullanılmıyor)
+__pycache__/
+*.pyc
+venv/
+.env
