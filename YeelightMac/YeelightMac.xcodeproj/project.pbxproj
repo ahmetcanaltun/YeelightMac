@@ -1,0 +1,714 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 55;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		2D35B2E7B8168C6681DAF878 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = D59258D81717C23FBA63A6A8 /* App.swift */; };
+		2E48C4E81B9B5E9E548D9609 /* YeelightWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A328484B9B72583292B7BDCF /* YeelightWidget.swift */; };
+		370D77598998093629722C75 /* YeelightClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BF532BD08431FBB21A5789D /* YeelightClientTests.swift */; };
+		6A3E87C0ABF4D655ED1E7B1C /* YeelightWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9866D63AB3EFF7C29EC33DFF /* YeelightWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		78101D68D50DA1E421AA54E6 /* TuistBundle+YeelightMac.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB104769625F7FC4335BDA9D /* TuistBundle+YeelightMac.swift */; };
+		791B3DDD7D03330BF7043648 /* Discovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99C606EAE637B0F58F8DDC8E /* Discovery.swift */; };
+		937AD518B3D96075E4D9DEB9 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44C6F1571D04125AF5C5394D /* Models.swift */; };
+		992BF0A3D2283D9FAB6BDA3F /* YeelightClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95B88C136D311D630CB9FB7D /* YeelightClient.swift */; };
+		A268A2F884F79CBA81B8F17E /* AppViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94C015DB7E839C3A745EFDB6 /* AppViewModel.swift */; };
+		BA904AFA02B9E2F51D0D352E /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 971F2A9C16E921CA41A7E9B5 /* Localizable.xcstrings */; };
+		C93D926D9D0C3678096EF986 /* Views.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5129FBA11CAB349297051A61 /* Views.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		68711DD097DEC2D4E2A8834C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 842FD687223782A06512D40C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 274782E2A142B803CB7D796A;
+			remoteInfo = YeelightMac;
+		};
+		E92E5347527FBFB4B5D52B32 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 842FD687223782A06512D40C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EF79563ABAF0CF1076179FB0;
+			remoteInfo = YeelightWidgetExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		8D9EA5191C8196C51A08A49D /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A5F434AC2C390E9A295E7954 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C27D916212B350FFEB836D33 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstSubfolderSpec = 13;
+			files = (
+				6A3E87C0ABF4D655ED1E7B1C /* YeelightWidgetExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CB7BFD79BED39ED5B7FA29CA /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		44C6F1571D04125AF5C5394D /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		5129FBA11CAB349297051A61 /* Views.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Views.swift; sourceTree = "<group>"; };
+		68BCB1CFDCEF121FE90B31BB /* YeelightMacTests-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "YeelightMacTests-Info.plist"; sourceTree = "<group>"; };
+		8BF532BD08431FBB21A5789D /* YeelightClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YeelightClientTests.swift; sourceTree = "<group>"; };
+		94C015DB7E839C3A745EFDB6 /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppViewModel.swift; sourceTree = "<group>"; };
+		95B88C136D311D630CB9FB7D /* YeelightClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YeelightClient.swift; sourceTree = "<group>"; };
+		971F2A9C16E921CA41A7E9B5 /* Localizable.xcstrings */ = {isa = PBXFileReference; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		9866D63AB3EFF7C29EC33DFF /* YeelightWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = YeelightWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		99C606EAE637B0F58F8DDC8E /* Discovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Discovery.swift; sourceTree = "<group>"; };
+		A328484B9B72583292B7BDCF /* YeelightWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YeelightWidget.swift; sourceTree = "<group>"; };
+		A89B1DFAD277922F5947C9D3 /* YeelightWidgetExtension-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "YeelightWidgetExtension-Info.plist"; sourceTree = "<group>"; };
+		B34B4A1A5681B11002631A6E /* YeelightMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = YeelightMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D4F353F6CAB15694E3DD3B87 /* YeelightMac-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "YeelightMac-Info.plist"; sourceTree = "<group>"; };
+		D59258D81717C23FBA63A6A8 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		E70844F09A79C69CBDA790F5 /* YeelightMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = YeelightMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		EB104769625F7FC4335BDA9D /* TuistBundle+YeelightMac.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "TuistBundle+YeelightMac.swift"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		12CB263D5468A4737B770965 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EBBD06248F9679D12A73AAA6 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F28A16725F69434348BF2869 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0B5906E511944DB043A3A638 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				9B09F08A7619CC2A8E3D4C58 /* YeelightMac */,
+				B76924BD5CF1EDE930DFF109 /* YeelightWidget */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		3558214B3494D157C823971F = {
+			isa = PBXGroup;
+			children = (
+				A157751532C3D57DA6E3BEAE /* Products */,
+				9265202154839C597D9A316F /* Project */,
+			);
+			sourceTree = "<group>";
+		};
+		372C8BD417034C432E0B1E78 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				EB104769625F7FC4335BDA9D /* TuistBundle+YeelightMac.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		3C8E012D4787F5FF89E0FBA3 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				3E3FA865F1A4D3CB6AAE793C /* YeelightMacTests */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		3E3FA865F1A4D3CB6AAE793C /* YeelightMacTests */ = {
+			isa = PBXGroup;
+			children = (
+				8BF532BD08431FBB21A5789D /* YeelightClientTests.swift */,
+			);
+			path = YeelightMacTests;
+			sourceTree = "<group>";
+		};
+		506DA96351D2ADD39EB3D6F1 /* InfoPlists */ = {
+			isa = PBXGroup;
+			children = (
+				D4F353F6CAB15694E3DD3B87 /* YeelightMac-Info.plist */,
+				68BCB1CFDCEF121FE90B31BB /* YeelightMacTests-Info.plist */,
+				A89B1DFAD277922F5947C9D3 /* YeelightWidgetExtension-Info.plist */,
+			);
+			path = InfoPlists;
+			sourceTree = "<group>";
+		};
+		8F6271BAC1A8688FC761B3E4 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				971F2A9C16E921CA41A7E9B5 /* Localizable.xcstrings */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		9265202154839C597D9A316F /* Project */ = {
+			isa = PBXGroup;
+			children = (
+				BE7D328BF0370F481DE900E3 /* Derived */,
+				0B5906E511944DB043A3A638 /* Sources */,
+				3C8E012D4787F5FF89E0FBA3 /* Tests */,
+			);
+			name = Project;
+			sourceTree = "<group>";
+		};
+		9B09F08A7619CC2A8E3D4C58 /* YeelightMac */ = {
+			isa = PBXGroup;
+			children = (
+				8F6271BAC1A8688FC761B3E4 /* Resources */,
+				D59258D81717C23FBA63A6A8 /* App.swift */,
+				94C015DB7E839C3A745EFDB6 /* AppViewModel.swift */,
+				99C606EAE637B0F58F8DDC8E /* Discovery.swift */,
+				44C6F1571D04125AF5C5394D /* Models.swift */,
+				5129FBA11CAB349297051A61 /* Views.swift */,
+				95B88C136D311D630CB9FB7D /* YeelightClient.swift */,
+			);
+			path = YeelightMac;
+			sourceTree = "<group>";
+		};
+		A157751532C3D57DA6E3BEAE /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E70844F09A79C69CBDA790F5 /* YeelightMac.app */,
+				B34B4A1A5681B11002631A6E /* YeelightMacTests.xctest */,
+				9866D63AB3EFF7C29EC33DFF /* YeelightWidgetExtension.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B76924BD5CF1EDE930DFF109 /* YeelightWidget */ = {
+			isa = PBXGroup;
+			children = (
+				A328484B9B72583292B7BDCF /* YeelightWidget.swift */,
+			);
+			path = YeelightWidget;
+			sourceTree = "<group>";
+		};
+		BE7D328BF0370F481DE900E3 /* Derived */ = {
+			isa = PBXGroup;
+			children = (
+				506DA96351D2ADD39EB3D6F1 /* InfoPlists */,
+				372C8BD417034C432E0B1E78 /* Sources */,
+			);
+			path = Derived;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		274782E2A142B803CB7D796A /* YeelightMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3FF628F25228E5743F16DB09 /* Build configuration list for PBXNativeTarget "YeelightMac" */;
+			buildPhases = (
+				D0E619A08149A20B29BE5613 /* Sources */,
+				5089EB17A9610187E7071396 /* Resources */,
+				C27D916212B350FFEB836D33 /* Embed Foundation Extensions */,
+				12CB263D5468A4737B770965 /* Frameworks */,
+				A5F434AC2C390E9A295E7954 /* Embed Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				613455C5CF0AD53BB35BFE74 /* PBXTargetDependency */,
+			);
+			name = YeelightMac;
+			packageProductDependencies = (
+			);
+			productName = YeelightMac;
+			productReference = E70844F09A79C69CBDA790F5 /* YeelightMac.app */;
+			productType = "com.apple.product-type.application";
+		};
+		77A864F17757F1682E7DD96F /* YeelightMacTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7DBA90494AC31FA45EE02139 /* Build configuration list for PBXNativeTarget "YeelightMacTests" */;
+			buildPhases = (
+				F1EC4055290D5500D38D3301 /* Sources */,
+				BA5BA97C0F6A46FCCC9E553D /* Resources */,
+				EBBD06248F9679D12A73AAA6 /* Frameworks */,
+				CB7BFD79BED39ED5B7FA29CA /* Embed Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				1A90A6BE870B1DA66507E8C5 /* PBXTargetDependency */,
+			);
+			name = YeelightMacTests;
+			packageProductDependencies = (
+			);
+			productName = YeelightMacTests;
+			productReference = B34B4A1A5681B11002631A6E /* YeelightMacTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		EF79563ABAF0CF1076179FB0 /* YeelightWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DB72C911107CC739CC8164E3 /* Build configuration list for PBXNativeTarget "YeelightWidgetExtension" */;
+			buildPhases = (
+				600F46F7614D1F7AB618ABB4 /* Sources */,
+				263F79E4F29935C26C99B0D3 /* Resources */,
+				F28A16725F69434348BF2869 /* Frameworks */,
+				8D9EA5191C8196C51A08A49D /* Embed Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = YeelightWidgetExtension;
+			packageProductDependencies = (
+			);
+			productName = YeelightWidgetExtension;
+			productReference = 9866D63AB3EFF7C29EC33DFF /* YeelightWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		842FD687223782A06512D40C /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				TargetAttributes = {
+					77A864F17757F1682E7DD96F = {
+						TestTargetID = 274782E2A142B803CB7D796A;
+					};
+				};
+			};
+			buildConfigurationList = 0523F9BCF5FD5F1D70AEC379 /* Build configuration list for PBXProject "YeelightMac" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 3558214B3494D157C823971F;
+			productRefGroup = A157751532C3D57DA6E3BEAE /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				274782E2A142B803CB7D796A /* YeelightMac */,
+				77A864F17757F1682E7DD96F /* YeelightMacTests */,
+				EF79563ABAF0CF1076179FB0 /* YeelightWidgetExtension */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		263F79E4F29935C26C99B0D3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5089EB17A9610187E7071396 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BA904AFA02B9E2F51D0D352E /* Localizable.xcstrings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BA5BA97C0F6A46FCCC9E553D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		600F46F7614D1F7AB618ABB4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2E48C4E81B9B5E9E548D9609 /* YeelightWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D0E619A08149A20B29BE5613 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				78101D68D50DA1E421AA54E6 /* TuistBundle+YeelightMac.swift in Sources */,
+				2D35B2E7B8168C6681DAF878 /* App.swift in Sources */,
+				A268A2F884F79CBA81B8F17E /* AppViewModel.swift in Sources */,
+				791B3DDD7D03330BF7043648 /* Discovery.swift in Sources */,
+				937AD518B3D96075E4D9DEB9 /* Models.swift in Sources */,
+				C93D926D9D0C3678096EF986 /* Views.swift in Sources */,
+				992BF0A3D2283D9FAB6BDA3F /* YeelightClient.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F1EC4055290D5500D38D3301 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				370D77598998093629722C75 /* YeelightClientTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		1A90A6BE870B1DA66507E8C5 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = YeelightMac;
+			target = 274782E2A142B803CB7D796A /* YeelightMac */;
+			targetProxy = 68711DD097DEC2D4E2A8834C /* PBXContainerItemProxy */;
+		};
+		613455C5CF0AD53BB35BFE74 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = YeelightWidgetExtension;
+			target = EF79563ABAF0CF1076179FB0 /* YeelightWidgetExtension */;
+			targetProxy = E92E5347527FBFB4B5D52B32 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		161DF6BECF90BDDF2E2E63BA /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = "Derived/InfoPlists/YeelightMac-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ahmetaltun.yeelightmac;
+				PRODUCT_NAME = YeelightMac;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		86890657A2ABDF033D73AF8C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				INFOPLIST_FILE = "Derived/InfoPlists/YeelightMacTests-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ahmetaltun.yeelightmac.tests;
+				PRODUCT_NAME = YeelightMacTests;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = (
+					"$(inherited)",
+					DEBUG,
+				);
+				SWIFT_COMPILATION_MODE = singlefile;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/YeelightMac.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/YeelightMac";
+				TEST_TARGET_NAME = YeelightMac;
+			};
+			name = Debug;
+		};
+		9FBDE6EDC0AE1451E79FFDFB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = "Derived/InfoPlists/YeelightMac-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ahmetaltun.yeelightmac;
+				PRODUCT_NAME = YeelightMac;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = (
+					"$(inherited)",
+					DEBUG,
+				);
+				SWIFT_COMPILATION_MODE = singlefile;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A7F738B798623FAC38226570 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				INFOPLIST_FILE = "Derived/InfoPlists/YeelightMacTests-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ahmetaltun.yeelightmac.tests;
+				PRODUCT_NAME = YeelightMacTests;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/YeelightMac.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/YeelightMac";
+				TEST_TARGET_NAME = YeelightMac;
+			};
+			name = Release;
+		};
+		AACCAE7F428BA76D329EF784 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		D8B82EB1ABE4D88957A7C3F3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				INFOPLIST_FILE = "Derived/InfoPlists/YeelightWidgetExtension-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ahmetaltun.yeelightmac.widget;
+				PRODUCT_NAME = YeelightWidgetExtension;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = (
+					"$(inherited)",
+					DEBUG,
+				);
+				SWIFT_COMPILATION_MODE = singlefile;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		E464D7B7CCEB82245ABAB74A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				INFOPLIST_FILE = "Derived/InfoPlists/YeelightWidgetExtension-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ahmetaltun.yeelightmac.widget;
+				PRODUCT_NAME = YeelightWidgetExtension;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		FFC8A10EAF36AFC52762F7E2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0523F9BCF5FD5F1D70AEC379 /* Build configuration list for PBXProject "YeelightMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AACCAE7F428BA76D329EF784 /* Debug */,
+				FFC8A10EAF36AFC52762F7E2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		3FF628F25228E5743F16DB09 /* Build configuration list for PBXNativeTarget "YeelightMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9FBDE6EDC0AE1451E79FFDFB /* Debug */,
+				161DF6BECF90BDDF2E2E63BA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7DBA90494AC31FA45EE02139 /* Build configuration list for PBXNativeTarget "YeelightMacTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				86890657A2ABDF033D73AF8C /* Debug */,
+				A7F738B798623FAC38226570 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DB72C911107CC739CC8164E3 /* Build configuration list for PBXNativeTarget "YeelightWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D8B82EB1ABE4D88957A7C3F3 /* Debug */,
+				E464D7B7CCEB82245ABAB74A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 842FD687223782A06512D40C /* Project object */;
+}
