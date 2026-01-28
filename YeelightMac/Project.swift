@@ -2,17 +2,22 @@ import ProjectDescription
 
 let project = Project(
     name: "YeelightMac",
-    packages: [],
     targets: [
-        Target(
+        .target(
             name: "YeelightMac",
-            platform: .macOS,
+            destinations: .macOS,
             product: .app,
             bundleId: "com.ahmetaltun.yeelightmac",
-            deploymentTarget: .macOS(targetVersion: "13.0"),
-            infoPlist: .default,
+            deploymentTargets: .macOS("13.0"),
+            infoPlist: .extendingDefault(with: [
+                "LSUIElement": true,
+                "NSAppTransportSecurity": ["NSAllowsArbitraryLoads": true]
+            ]),
             sources: ["Sources/YeelightMac/**"],
-            settings: Settings.settings(base: ["CODE_SIGN_IDENTITY": "-", "CODE_SIGNING_REQUIRED": "NO"])
+            settings: .settings(base: [
+                "CODE_SIGN_IDENTITY": "-",
+                "CODE_SIGNING_REQUIRED": "NO"
+            ])
         )
     ]
 )
