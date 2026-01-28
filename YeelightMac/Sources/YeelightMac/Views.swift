@@ -195,39 +195,37 @@ struct PopoverView: View {
                     .padding(20)
                 }
             } else {
-                 VStack(spacing: 16) {
-                     Image(systemName: "wifi.exclamationmark")
-                        .font(.system(size: 32))
-                        .foregroundColor(.secondary)
-                     Text(vm.client?.lastError ?? "Connecting to device...")
-                         .font(.callout)
-                         .foregroundColor(.secondary)
-                     
-                     VStack(spacing: 12) {
-                         TextField("Enter device IP", text: $vm.manualIP)
-                             .textFieldStyle(.plain)
-                             .padding(8)
-                             .background(Color.primary.opacity(0.05))
-                             .cornerRadius(8)
-                             .frame(width: 200)
-                             .onSubmit { vm.connectManual(ip: vm.manualIP) }
+                VStack(spacing: 20) {
+                    if vm.isSearching {
+                        ProgressView()
+                            .scaleEffect(1.2)
+                        Text("Searching for Yeelight devices...")
+                            .font(.callout)
+                            .foregroundColor(.secondary)
+                    } else if vm.client?.status == .connecting {
+                        ProgressView()
+                            .scaleEffect(1.2)
+                        Text("Connecting to \(vm.selectedDevice?.displayName ?? "device")...")
+                            .font(.callout)
+                            .foregroundColor(.secondary)
+                    } else {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.system(size: 32))
+                            .foregroundColor(.orange)
+                        Text(vm.client?.lastError ?? "Connection failed")
+                            .font(.callout)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal)
+                    }
 
-                         Button("Connect") {
-                             vm.connectManual(ip: vm.manualIP)
-                         }
-                         .buttonStyle(.bordered)
-                         .disabled(vm.manualIP.isEmpty)
-
-                         Button("Rescan Network") {
-                             vm.refresh()
-                         }
-                         .buttonStyle(.plain)
-                         .font(.caption)
-                         .foregroundColor(.secondary)
-                     }
-                 }
-                 .frame(height: 200)
-                 .frame(maxWidth: .infinity)
+                    Button("Rescan Network") {
+                        vm.rescan()
+                    }
+                    .buttonStyle(.bordered)
+                }
+                .frame(height: 200)
+                .frame(maxWidth: .infinity)
             }
             
             Divider()
