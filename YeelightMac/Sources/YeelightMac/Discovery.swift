@@ -2,150 +2,133 @@
 //  Discovery.swift
 //  YeelightMac
 //
-//  Created by YeelightMac on 2024.
-//
 
 import Foundation
 import Network
 
 class DeviceDiscovery: ObservableObject {
     @Published var discoveredDevices: [YeelightDevice] = []
-    
-    private var listener: NWListener?
+
     private var connection: NWConnection?
-    private let multicastGroup = "239.255.255.250"
-    private let port: NWEndpoint.Port = 1982
+    private var responseConnection: NWConnection?
     private let queue = DispatchQueue(label: "com.yeelight.discovery")
+    private var isSearching = false
 
     func startDiscovery() {
-        // Send SSDP M-SEARCH
+        guard !isSearching else { return }
+        isSearching = true
+        print("[Discovery] Starting...")
         sendMSearch()
-        
-        // Listen for responses (UDP) - simplified for time constraint
-        // Real implementation usually involves binding to UDP port 1982 to listen for advertisements
-        // For M-SEARCH responses, they come back to the source port of the request usually, 
-        // or we can listen for periodic notifications.
-        
-        // Using a simpler approach: Broadcast and listen.
-        setupListener()
     }
-    
+
     private func sendMSearch() {
-        // Yeelight Discovery Spec: UDP multicast to 239.255.255.250:1982
+        let message = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1982\r\nMAN: \"ssdp:discover\"\r\nST: wifi_bulb\r\n"
+
         let host = NWEndpoint.Host("239.255.255.250")
         let port = NWEndpoint.Port(integerLiteral: 1982)
-        
-        let message = """
-        M-SEARCH * HTTP/1.1\r\n
-        HOST: 239.255.255.250:1982\r\n
-        MAN: "ssdp:discover"\r\n
-        ST: wifi_bulb\r\n
-        """
-        
+
         let params = NWParameters.udp
-        // Crucial for multicast
         params.allowLocalEndpointReuse = true
-        
-        let connection = NWConnection(host: host, port: port, using: params)
-        
-        connection.stateUpdateHandler = { state in
+
+        connection = NWConnection(host: host, port: port, using: params)
+
+        connection?.stateUpdateHandler = { [weak self] state in
             switch state {
             case .ready:
-                print("Discovery: Sending M-SEARCH...")
-                connection.send(content: message.data(using: .utf8), completion: .contentProcessed({ error in
+                print("[Discovery] Connection ready, sending M-SEARCH...")
+                self?.connection?.send(content: message.data(using: .utf8), completion: .contentProcessed({ error in
                     if let error = error {
-                        print("Discovery Send Error: \(error)")
+                        print("[Discovery] Send error: \(error)")
                     } else {
-                        print("Discovery M-SEARCH sent.")
-                    }
-                    // Keep connection brief for send, usually we don't close immediately if we expect reply on same socket,
-                    // but Yeelight usually unicasts response to our source port or multicasts advertisement.
-                    // We will rely on the Listener for the response mainly.
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                         connection.cancel()
+                        print("[Discovery] M-SEARCH sent successfully")
                     }
                 }))
+                // Listen for responses on the same connection
+                self?.receiveResponses()
             case .failed(let error):
-                print("Discovery Connection Failed: \(error)")
+                print("[Discovery] Connection failed: \(error)")
+                self?.isSearching = false
+            case .cancelled:
+                self?.isSearching = false
             default:
                 break
             }
         }
-        connection.start(queue: queue)
+
+        connection?.start(queue: queue)
+
+        // Stop after 3 seconds
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
+            self?.connection?.cancel()
+            self?.connection = nil
+            self?.isSearching = false
+        }
     }
 
-    private func setupListener() {
-        do {
-             // We need to listen on the multicast port or a random port depending on how the device replies.
-             // Yeelight replies to the source port of the M-SEARCH, OR broadcasts advertisements to 1982.
-             // Best bet: Listen on 0.0.0.0:0 (random) for M-SEARCH replies if we sent from there (handled by send connection above if we kept it open),
-             // AND listen on 1982 for advertisements.
-             
-             let params = NWParameters.udp
-             params.allowLocalEndpointReuse = true
-             
-             // Create a listener for UDP 1982 (Standard SSDP/Yeelight port)
-             self.listener = try NWListener(using: params, on: 1982)
-             
-             self.listener?.newConnectionHandler = { newConnection in
-                 newConnection.start(queue: self.queue)
-                 self.receive(on: newConnection)
-             }
-             
-             self.listener?.stateUpdateHandler = { state in
-                 print("Listener State: \(state)")
-             }
-             
-             self.listener?.start(queue: queue)
-             print("Discovery Listener started on port 1982")
-        } catch {
-            print("Failed to start listener: \(error)")
-        }
-    }
-    
-    private func receive(on connection: NWConnection) {
-        connection.receiveMessage { (data, context, isComplete, error) in
+    private func receiveResponses() {
+        connection?.receiveMessage { [weak self] data, _, isComplete, error in
+            guard let self = self else { return }
+
+            if let error = error {
+                print("[Discovery] Receive error: \(error)")
+                return
+            }
+
             if let data = data, let message = String(data: data, encoding: .utf8) {
+                print("[Discovery] Received response:\n\(message)")
                 self.parse(message)
             }
-            if error == nil && !isComplete {
-                self.receive(on: connection)
+
+            // Keep receiving
+            if !isComplete {
+                self.receiveResponses()
             }
         }
     }
-    
+
     private func parse(_ message: String) {
-        // Parse HTTP-like headers
         var headers: [String: String] = [:]
-        let lines = message.split(separator: "\r\n")
-        
+        let lines = message.components(separatedBy: "\r\n")
+
         for line in lines {
-            let parts = line.split(separator: ":", maxSplits: 1).map { $0.trimmingCharacters(in: .whitespaces) }
-            if parts.count == 2 {
-                headers[parts[0].lowercased()] = parts[1]
+            if let colonIndex = line.firstIndex(of: ":") {
+                let key = String(line[..<colonIndex]).trimmingCharacters(in: .whitespaces).lowercased()
+                let value = String(line[line.index(after: colonIndex)...]).trimmingCharacters(in: .whitespaces)
+                headers[key] = value
             }
         }
-        
-        guard let location = headers["location"],
-              let id = headers["id"] else { return }
-        
-        // Location format: yeelight://192.168.0.139:55443
-        let ip = location.replacingOccurrences(of: "yeelight://", with: "").split(separator: ":")[0]
-        
-        // Check support
-        let support = headers["support"]?.components(separatedBy: " ") ?? []
+
+        print("[Discovery] Parsed headers: \(headers)")
+
+        guard let location = headers["location"] else {
+            print("[Discovery] No location header found")
+            return
+        }
+
+        // Location format: yeelight://192.168.1.100:55443
+        let cleanLocation = location.replacingOccurrences(of: "yeelight://", with: "")
+        let parts = cleanLocation.split(separator: ":")
+        guard parts.count >= 1 else { return }
+
+        let ip = String(parts[0])
+        let port = parts.count > 1 ? (UInt16(parts[1]) ?? 55443) : 55443
+        let id = headers["id"] ?? ip
         let model = headers["model"]
-        let name = headers["name"]
-        
-        let device = YeelightDevice(id: String(id), 
-                                    ip: String(ip), 
-                                    port: 55443, 
-                                    name: name, 
-                                    model: model, 
-                                    support: support)
-        
+        let name = headers["name"] ?? model ?? "Yeelight"
+        let support = headers["support"]?.components(separatedBy: " ") ?? []
+
+        let device = YeelightDevice(
+            id: id,
+            ip: ip,
+            port: port,
+            name: name,
+            model: model,
+            support: support
+        )
+
         DispatchQueue.main.async {
-            if !self.discoveredDevices.contains(where: { $0.id == device.id }) {
+            if !self.discoveredDevices.contains(where: { $0.ip == device.ip }) {
+                print("[Discovery] Found device: \(device.displayName) at \(device.ip)")
                 self.discoveredDevices.append(device)
             }
         }
