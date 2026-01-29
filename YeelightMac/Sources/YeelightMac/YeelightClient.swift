@@ -27,6 +27,12 @@ class YeelightClient: ObservableObject {
     private let maxReconnectAttempts = 5
     private var animationTask: Task<Void, Never>?
     
+    // Throttle for slider commands (max ~5 commands per second)
+    private var lastBrightnessTime: Date = .distantPast
+    private var lastCtTime: Date = .distantPast
+    private var lastBgBrightnessTime: Date = .distantPast
+    private let throttleInterval: TimeInterval = 0.2  // 200ms between commands
+    
     init(device: YeelightDevice) {
         self.device = device
     }
@@ -276,15 +282,22 @@ class YeelightClient: ObservableObject {
     // MARK: - User Intent Actions (Debounced in View Model usually, but methods here)
     
     func setPower(_ on: Bool) {
+        state.power = on  // Update local state immediately for UI
         Task { try? await sendCommand("set_power", params: [on ? "on" : "off", "smooth", 500]) }
     }
     
     func setBrightness(_ val: Int) {
-        Task { try? await sendCommand("set_bright", params: [val, "smooth", 500]) }
+        let now = Date()
+        guard now.timeIntervalSince(lastBrightnessTime) >= throttleInterval else { return }
+        lastBrightnessTime = now
+        Task { try? await sendCommand("set_bright", params: [val, "smooth", 300]) }
     }
     
     func setCt(_ val: Int) {
-        Task { try? await sendCommand("set_ct_abx", params: [val, "smooth", 500]) }
+        let now = Date()
+        guard now.timeIntervalSince(lastCtTime) >= throttleInterval else { return }
+        lastCtTime = now
+        Task { try? await sendCommand("set_ct_abx", params: [val, "smooth", 300]) }
     }
     
     func setRgb(_ val: Int) {
@@ -293,11 +306,15 @@ class YeelightClient: ObservableObject {
 
     // Background
     func setBgPower(_ on: Bool) {
+        state.bgPower = on  // Update local state immediately for UI
         Task { try? await sendCommand("bg_set_power", params: [on ? "on" : "off", "smooth", 500]) }
     }
     
     func setBgBrightness(_ val: Int) {
-        Task { try? await sendCommand("bg_set_bright", params: [val, "smooth", 500]) }
+        let now = Date()
+        guard now.timeIntervalSince(lastBgBrightnessTime) >= throttleInterval else { return }
+        lastBgBrightnessTime = now
+        Task { try? await sendCommand("bg_set_bright", params: [val, "smooth", 300]) }
     }
     
     func setBgCt(_ val: Int) {
