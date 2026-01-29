@@ -365,20 +365,38 @@ struct ColorCircle: View {
 
 struct SettingsView: View {
     @EnvironmentObject var vm: AppViewModel
-    
+    @State private var manualIP: String = ""
+
     var body: some View {
         TabView {
-            List(vm.discovery.discoveredDevices) { dev in
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(dev.displayName).font(.headline)
-                        Text(dev.ip).font(.caption).foregroundColor(.secondary)
+            VStack(spacing: 0) {
+                List(vm.discovery.discoveredDevices) { dev in
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(dev.displayName).font(.headline)
+                            Text(dev.ip).font(.caption).foregroundColor(.secondary)
+                        }
+                        Spacer()
+                        if vm.selectedDevice?.id == dev.id {
+                            Image(systemName: "checkmark.circle.fill")
+                                .foregroundColor(.green)
+                        }
                     }
-                    Spacer()
-                    if vm.selectedDevice?.id == dev.id {
-                        Image(systemName: "checkmark")
-                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture { vm.selectDevice(dev) }
                 }
+
+                Divider()
+
+                HStack {
+                    TextField("Manual IP (e.g. 192.168.1.100)", text: $manualIP)
+                        .textFieldStyle(.roundedBorder)
+                    Button("Connect") {
+                        vm.connectManual(ip: manualIP)
+                    }
+                    .disabled(manualIP.isEmpty)
+                }
+                .padding()
             }
             .tabItem { Label("Devices", systemImage: "list.bullet") }
             

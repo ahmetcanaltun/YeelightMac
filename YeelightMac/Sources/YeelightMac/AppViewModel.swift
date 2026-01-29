@@ -65,4 +65,13 @@ class AppViewModel: ObservableObject {
         isSearching = true
         discovery.startDiscovery()
     }
+
+    func connectManual(ip: String) {
+        guard !ip.isEmpty else { return }
+        let device = YeelightDevice(id: ip, ip: ip, port: 55443, name: "Manual (\(ip))")
+        if !discovery.discoveredDevices.contains(where: { $0.ip == ip }) {
+            discovery.discoveredDevices.append(device)
+        }
+        selectDevice(device)
+    }
 }
