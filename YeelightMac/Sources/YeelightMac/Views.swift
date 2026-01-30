@@ -2,14 +2,15 @@
 //  Views.swift
 //  YeelightMac
 //
-//  Created by YeelightMac on 2024.
-//
 
 import SwiftUI
 
 struct PopoverView: View {
     @EnvironmentObject var vm: AppViewModel
-    
+    @State private var brightness: Double = 50
+    @State private var colorTemp: Double = 4000
+    @State private var bgBrightness: Double = 50
+
     var body: some View {
         VStack(spacing: 0) {
             // Header
@@ -42,81 +43,99 @@ struct PopoverView: View {
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
-                
+
                 Spacer()
-                
+
                 if let client = vm.client {
                     StatusDot(status: client.status)
                 }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
-            
+
             Divider()
-            
+
             if let client = vm.client, client.status == .connected {
                 ScrollView {
                     VStack(spacing: 24) {
-                        
+
                         // Main Light Section
                         VStack(spacing: 16) {
-                            SectionHeader(title: "Display Light", isOn: Binding(get: { client.state.power }, set: { client.setPower($0) }))
-                            
+                            SectionHeader(title: "Display Light", isOn: Binding(
+                                get: { client.state.power },
+                                set: { client.setPower($0) }
+                            ))
+
                             if client.state.power {
                                 VStack(spacing: 20) {
-                                    // Brightness
+                                    // Brightness - only send on release
                                     HStack(spacing: 12) {
                                         Image(systemName: "sun.min").font(.body).foregroundColor(.secondary)
-                                        Slider(value: Binding(
-                                            get: { Double(client.state.brightness) },
-                                            set: { client.setBrightness(Int($0)) }
-                                        ), in: 1...100)
+                                        Slider(value: $brightness, in: 1...100, onEditingChanged: { editing in
+                                            if !editing {
+                                                client.setBrightness(Int(brightness))
+                                            }
+                                        })
                                         .tint(.primary)
                                         Image(systemName: "sun.max").font(.body).foregroundColor(.secondary)
                                     }
-                                    
-                                    // Temp
+
+                                    // Color Temp - only send on release
                                     VStack(alignment: .leading, spacing: 12) {
                                         HStack(spacing: 12) {
                                             Text("2700K").font(.caption).foregroundColor(.secondary)
-                                            Slider(value: Binding(
-                                                get: { Double(client.state.ct) },
-                                                set: { client.setCt(Int($0)) }
-                                            ), in: 1700...6500)
+                                            Slider(value: $colorTemp, in: 1700...6500, onEditingChanged: { editing in
+                                                if !editing {
+                                                    client.setCt(Int(colorTemp))
+                                                }
+                                            })
                                             .tint(.primary)
                                             Text("6500K").font(.caption).foregroundColor(.secondary)
                                         }
-                                        
+
                                         HStack(spacing: 8) {
-                                            PillButton(label: "Warm", isSelected: client.state.ct == 2700) { client.setCt(2700) }
-                                            PillButton(label: "Neutral", isSelected: client.state.ct == 4000) { client.setCt(4000) }
-                                            PillButton(label: "Cool", isSelected: client.state.ct == 6500) { client.setCt(6500) }
+                                            PillButton(label: "Warm", isSelected: Int(colorTemp) == 2700) {
+                                                colorTemp = 2700
+                                                client.setCt(2700)
+                                            }
+                                            PillButton(label: "Neutral", isSelected: Int(colorTemp) == 4000) {
+                                                colorTemp = 4000
+                                                client.setCt(4000)
+                                            }
+                                            PillButton(label: "Cool", isSelected: Int(colorTemp) == 6500) {
+                                                colorTemp = 6500
+                                                client.setCt(6500)
+                                            }
                                         }
                                     }
                                 }
                                 .padding(.horizontal, 4)
                             }
                         }
-                        
+
                         Divider().opacity(0.3)
-                        
+
                         // Background Light Section
                         VStack(spacing: 16) {
-                            SectionHeader(title: "Ambilight", isOn: Binding(get: { client.state.bgPower }, set: { client.setBgPower($0) }))
-                            
+                            SectionHeader(title: "Ambilight", isOn: Binding(
+                                get: { client.state.bgPower },
+                                set: { client.setBgPower($0) }
+                            ))
+
                             if client.state.bgPower {
                                 VStack(spacing: 20) {
-                                    // Brightness
+                                    // BG Brightness - only send on release
                                     HStack(spacing: 12) {
                                         Image(systemName: "sun.min").font(.body).foregroundColor(.secondary)
-                                        Slider(value: Binding(
-                                            get: { Double(client.state.bgBrightness) },
-                                            set: { client.setBgBrightness(Int($0)) }
-                                        ), in: 1...100)
+                                        Slider(value: $bgBrightness, in: 1...100, onEditingChanged: { editing in
+                                            if !editing {
+                                                client.setBgBrightness(Int(bgBrightness))
+                                            }
+                                        })
                                         .tint(.primary)
                                         Image(systemName: "sun.max").font(.body).foregroundColor(.secondary)
                                     }
-                                    
+
                                     // Colors
                                     ScrollView(.horizontal, showsIndicators: false) {
                                         HStack(spacing: 14) {
@@ -134,9 +153,9 @@ struct PopoverView: View {
                                 .padding(.horizontal, 4)
                             }
                         }
-                        
+
                         Divider().opacity(0.3)
-                        
+
                         // Scenes Section
                         VStack(alignment: .leading, spacing: 12) {
                             Text("PRESETS")
@@ -147,21 +166,25 @@ struct PopoverView: View {
                             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                                 ScenePill(name: "Work", icon: "briefcase") {
                                     client.stopAnimation()
+                                    brightness = 100; colorTemp = 5000
                                     client.setPower(true); client.setBrightness(100); client.setCt(5000)
                                     client.setBgPower(false)
                                 }
                                 ScenePill(name: "Reading", icon: "book") {
                                     client.stopAnimation()
+                                    brightness = 60; colorTemp = 4000
                                     client.setPower(true); client.setBrightness(60); client.setCt(4000)
                                     client.setBgPower(false)
                                 }
                                 ScenePill(name: "Gaming", icon: "gamecontroller") {
                                     client.stopAnimation()
+                                    brightness = 80; colorTemp = 6500; bgBrightness = 100
                                     client.setPower(true); client.setBrightness(80); client.setCt(6500)
                                     client.setBgPower(true); client.setBgBrightness(100); client.setBgRgb(0x800080)
                                 }
                                 ScenePill(name: "Cozy", icon: "cup.and.saucer") {
                                     client.stopAnimation()
+                                    brightness = 30; colorTemp = 2700; bgBrightness = 30
                                     client.setPower(true); client.setBrightness(30); client.setCt(2700)
                                     client.setBgPower(true); client.setBgBrightness(30); client.setBgRgb(0xFF4500)
                                 }
@@ -194,6 +217,15 @@ struct PopoverView: View {
                     }
                     .padding(20)
                 }
+                .onAppear {
+                    // Sync local state with device state
+                    brightness = Double(client.state.brightness)
+                    colorTemp = Double(client.state.ct)
+                    bgBrightness = Double(client.state.bgBrightness)
+                }
+                .onChange(of: client.state.brightness) { brightness = Double($0) }
+                .onChange(of: client.state.ct) { colorTemp = Double($0) }
+                .onChange(of: client.state.bgBrightness) { bgBrightness = Double($0) }
             } else {
                 VStack(spacing: 20) {
                     if vm.isSearching {
@@ -227,26 +259,26 @@ struct PopoverView: View {
                 .frame(height: 200)
                 .frame(maxWidth: .infinity)
             }
-            
+
             Divider()
-            
+
             // Footer
             HStack {
                 Button(action: { openSettings() }) {
                     Image(systemName: "gear")
                 }
                 .buttonStyle(.plain)
-                
+
                 Spacer()
-                
+
                 Button(action: { vm.client?.refreshState() }) {
                     Image(systemName: "arrow.clockwise")
                 }
                 .buttonStyle(.plain)
                 .help("Refresh")
-                
+
                 Spacer()
-                
+
                 Button("Quit") {
                     NSApplication.shared.terminate(nil)
                 }
@@ -260,7 +292,7 @@ struct PopoverView: View {
         .frame(width: 360)
         .background(Material.ultraThin)
     }
-    
+
     func openSettings() {
         NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
     }
@@ -271,7 +303,7 @@ struct PopoverView: View {
 struct SectionHeader: View {
     let title: String
     @Binding var isOn: Bool
-    
+
     var body: some View {
         HStack {
             Text(title)
@@ -294,7 +326,7 @@ struct StatusDot: View {
         case .error: return .red
         }
     }
-    
+
     var body: some View {
         Circle()
             .fill(color)
@@ -306,7 +338,7 @@ struct PillButton: View {
     let label: String
     let isSelected: Bool
     let action: () -> Void
-    
+
     var body: some View {
         Button(action: action) {
             Text(label)
@@ -325,7 +357,7 @@ struct ScenePill: View {
     let name: String
     let icon: String
     let action: () -> Void
-    
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
@@ -348,7 +380,7 @@ struct ScenePill: View {
 struct ColorCircle: View {
     let color: Color
     let action: () -> Void
-    
+
     var body: some View {
         Button(action: action) {
             Circle()
@@ -399,7 +431,7 @@ struct SettingsView: View {
                 .padding()
             }
             .tabItem { Label("Devices", systemImage: "list.bullet") }
-            
+
             ScrollView {
                 Text(vm.client?.logs.joined(separator: "\n") ?? "")
                     .font(.monospaced(.caption)())
