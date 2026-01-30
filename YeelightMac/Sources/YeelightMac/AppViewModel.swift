@@ -17,6 +17,20 @@ class AppViewModel: ObservableObject {
     private var retryTimer: Timer?
 
     init() {
+        // Add known devices immediately as fallback
+        let knownIPs = ["192.168.0.139", "192.168.0.212"]
+        for ip in knownIPs {
+            let device = YeelightDevice(id: ip, ip: ip, port: 55443, name: "Yeelight (\(ip))")
+            discovery.discoveredDevices.append(device)
+        }
+        
+        // Auto-connect to saved or first device immediately
+        let savedIP = UserDefaults.standard.string(forKey: lastDeviceIPKey)
+        if let device = discovery.discoveredDevices.first(where: { $0.ip == savedIP }) ?? discovery.discoveredDevices.first {
+            selectDevice(device)
+        }
+        
+        isSearching = false
         startDiscoveryLoop()
     }
 
