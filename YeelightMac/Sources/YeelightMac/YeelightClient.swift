@@ -15,6 +15,7 @@ class YeelightClient: ObservableObject {
 
     @Published var status: ConnectionStatus = .disconnected
     @Published var state: YeelightState = YeelightState()
+    @Published var stateLoaded: Bool = false  // True when initial state is fetched
     @Published var lastError: String? = nil
     @Published var logs: [String] = []
 
@@ -33,9 +34,10 @@ class YeelightClient: ObservableObject {
     
     func connect() {
         guard status != .connected && status != .connecting else { return }
-        
+
         log("Connecting to \(device.ip):\(device.port)...")
         status = .connecting
+        stateLoaded = false
         
         let nwParams = NWParameters.tcp
         
@@ -245,9 +247,15 @@ class YeelightClient: ObservableObject {
                         }
                     }
                     self.updateState(from: newState)
+                    DispatchQueue.main.async {
+                        self.stateLoaded = true
+                    }
                 }
             } catch {
                 log("Failed to refresh state: \(error)")
+                DispatchQueue.main.async {
+                    self.stateLoaded = true  // Mark as loaded even on error to show UI
+                }
             }
         }
     }

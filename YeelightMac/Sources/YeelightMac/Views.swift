@@ -150,10 +150,26 @@ struct ConnectedContentView: View {
 
     var body: some View {
         if client.status == .connected {
-            connectedContent
+            if client.stateLoaded {
+                connectedContent
+            } else {
+                loadingContent
+            }
         } else {
             connectingContent
         }
+    }
+
+    private var loadingContent: some View {
+        VStack(spacing: 16) {
+            ProgressView()
+                .scaleEffect(1.2)
+            Text("Loading state...")
+                .font(.callout)
+                .foregroundColor(.secondary)
+        }
+        .frame(height: 200)
+        .frame(maxWidth: .infinity)
     }
 
     private var connectedContent: some View {
