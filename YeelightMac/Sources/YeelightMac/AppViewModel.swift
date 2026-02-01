@@ -5,6 +5,9 @@
 
 import SwiftUI
 import Combine
+import os.log
+
+private let logger = Logger(subsystem: "com.ahmetaltun.yeelightmac", category: "AppViewModel")
 
 class AppViewModel: ObservableObject {
     @Published var discovery = DeviceDiscovery()
@@ -14,24 +17,60 @@ class AppViewModel: ObservableObject {
 
     private var bag = Set<AnyCancellable>()
     private let lastDeviceIPKey = "lastDeviceIP"
+    private let savedDevicesKey = "savedDevices"
     private var retryTimer: Timer?
 
     init() {
-        // Add known devices immediately as fallback
-        let knownIPs = ["192.168.0.139", "192.168.0.212"]
-        for ip in knownIPs {
-            let device = YeelightDevice(id: ip, ip: ip, port: 55443, name: "Yeelight (\(ip))")
-            discovery.discoveredDevices.append(device)
+        // Load saved devices from UserDefaults
+        loadSavedDevices()
+
+        // Add known fallback IPs if no saved devices exist
+        if discovery.discoveredDevices.isEmpty {
+            let fallbackIPs = ["192.168.0.139", "192.168.0.212"]
+            for ip in fallbackIPs {
+                let device = YeelightDevice(id: ip, ip: ip, port: 55443, name: "Yeelight (\(ip))")
+                discovery.discoveredDevices.append(device)
+            }
+            logger.debug("Added fallback devices")
         }
-        
-        // Auto-connect to saved or first device immediately
+
+        // Auto-connect to saved device immediately if available
         let savedIP = UserDefaults.standard.string(forKey: lastDeviceIPKey)
         if let device = discovery.discoveredDevices.first(where: { $0.ip == savedIP }) ?? discovery.discoveredDevices.first {
             selectDevice(device)
         }
-        
-        isSearching = false
+
+        isSearching = discovery.discoveredDevices.isEmpty
         startDiscoveryLoop()
+    }
+
+    deinit {
+        retryTimer?.invalidate()
+        retryTimer = nil
+        client?.disconnect()
+        bag.removeAll()
+        logger.info("AppViewModel deinitialized")
+    }
+
+    private func loadSavedDevices() {
+        guard let data = UserDefaults.standard.data(forKey: savedDevicesKey),
+              let devices = try? JSONDecoder().decode([YeelightDevice].self, from: data) else {
+            return
+        }
+        for device in devices {
+            if !discovery.discoveredDevices.contains(where: { $0.ip == device.ip }) {
+                discovery.discoveredDevices.append(device)
+            }
+        }
+        logger.debug("Loaded \(devices.count) saved devices")
+    }
+
+    private func saveDevices() {
+        let devicesToSave = discovery.discoveredDevices
+        if let data = try? JSONEncoder().encode(devicesToSave) {
+            UserDefaults.standard.set(data, forKey: savedDevicesKey)
+            logger.debug("Saved \(devicesToSave.count) devices")
+        }
     }
 
     private func startDiscoveryLoop() {
@@ -43,21 +82,27 @@ class AppViewModel: ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] devices in
                 guard let self = self else { return }
-                self.isSearching = devices.isEmpty
+                self.isSearching = devices.isEmpty && self.selectedDevice == nil
 
                 // Connect to first device or previously used device
                 if self.selectedDevice == nil, !devices.isEmpty {
                     let savedIP = UserDefaults.standard.string(forKey: self.lastDeviceIPKey)
-                    let device = devices.first { $0.ip == savedIP } ?? devices.first!
-                    self.selectDevice(device)
+                    if let device = devices.first(where: { $0.ip == savedIP }) ?? devices.first {
+                        self.selectDevice(device)
+                    }
                 }
+
+                // Save newly discovered devices
+                self.saveDevices()
             }
             .store(in: &bag)
 
-        // Retry discovery every 5 seconds if no device found
+        // Retry discovery every 5 seconds if no device connected
+        retryTimer?.invalidate()
         retryTimer = Timer.scheduledTimer(withTimeInterval: 5.0, repeats: true) { [weak self] _ in
             guard let self = self else { return }
-            if self.discovery.discoveredDevices.isEmpty {
+            // Only retry if not connected to any device
+            if self.client?.status != .connected {
                 self.discovery.startDiscovery()
             }
         }
@@ -69,6 +114,7 @@ class AppViewModel: ObservableObject {
         client = YeelightClient(device: device)
         client?.connect()
         UserDefaults.standard.set(device.ip, forKey: lastDeviceIPKey)
+        logger.info("Selected device: \(device.displayName)")
     }
 
     func rescan() {
@@ -78,6 +124,7 @@ class AppViewModel: ObservableObject {
         discovery.discoveredDevices.removeAll()
         isSearching = true
         discovery.startDiscovery()
+        logger.info("Rescanning for devices")
     }
 
     func connectManual(ip: String) {
@@ -85,7 +132,24 @@ class AppViewModel: ObservableObject {
         let device = YeelightDevice(id: ip, ip: ip, port: 55443, name: "Manual (\(ip))")
         if !discovery.discoveredDevices.contains(where: { $0.ip == ip }) {
             discovery.discoveredDevices.append(device)
+            saveDevices()
         }
         selectDevice(device)
+        logger.info("Manual connection to: \(ip)")
+    }
+
+    func removeDevice(_ device: YeelightDevice) {
+        discovery.discoveredDevices.removeAll { $0.ip == device.ip }
+        if selectedDevice?.ip == device.ip {
+            client?.disconnect()
+            client = nil
+            selectedDevice = nil
+            // Auto-select next available device
+            if let nextDevice = discovery.discoveredDevices.first {
+                selectDevice(nextDevice)
+            }
+        }
+        saveDevices()
+        logger.info("Removed device: \(device.displayName)")
     }
 }
