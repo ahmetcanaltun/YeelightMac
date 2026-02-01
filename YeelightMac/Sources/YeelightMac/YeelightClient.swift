@@ -8,10 +8,34 @@
 import Foundation
 import Network
 import Combine
+import os.log
+
+private let logger = Logger(subsystem: "com.ahmetaltun.yeelightmac", category: "YeelightClient")
+
+enum YeelightError: LocalizedError {
+    case encodingFailed
+    case timeout
+    case connectionFailed(String)
+    case commandFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .encodingFailed:
+            return "Failed to encode command"
+        case .timeout:
+            return "Command timed out"
+        case .connectionFailed(let msg):
+            return "Connection failed: \(msg)"
+        case .commandFailed(let msg):
+            return "Command failed: \(msg)"
+        }
+    }
+}
 
 class YeelightClient: ObservableObject {
     private var connection: NWConnection?
     private let queue = DispatchQueue(label: "com.yeelight.client")
+    private let handlerQueue = DispatchQueue(label: "com.yeelight.handlers")
 
     @Published var status: ConnectionStatus = .disconnected
     @Published var state: YeelightState = YeelightState()
@@ -141,16 +165,18 @@ class YeelightClient: ObservableObject {
 
         do {
             if let json = try JSONSerialization.jsonObject(with: data, options: []) as? [String: Any] {
-                // Check if response - dispatch to main queue for thread safety
+                // Check if response - use handlerQueue for thread safety
                 if let id = json["id"] as? Int {
-                    DispatchQueue.main.async { [weak self] in
+                    handlerQueue.async { [weak self] in
                         if let handler = self?.responseHandlers.removeValue(forKey: id) {
                             if let result = json["result"] as? [Any] {
                                 handler(.success(["result": result]))
                             } else if let error = json["error"] as? [String: Any] {
                                 let msg = error["message"] as? String ?? "Unknown error"
-                                handler(.failure(NSError(domain: "Yeelight", code: -1, userInfo: [NSLocalizedDescriptionKey: msg])))
-                                self?.lastError = msg
+                                handler(.failure(YeelightError.commandFailed(msg)))
+                                DispatchQueue.main.async {
+                                    self?.lastError = msg
+                                }
                             } else {
                                 handler(.success(json))
                             }
@@ -171,46 +197,57 @@ class YeelightClient: ObservableObject {
     // MARK: - Commands
 
     private func sendCommand(_ method: String, params: [Any]) async throws -> [String: Any] {
+        let id = nextId()
+
+        let cmd: [String: Any] = [
+            "id": id,
+            "method": method,
+            "params": params
+        ]
+
+        guard let data = try? JSONSerialization.data(withJSONObject: cmd, options: []),
+              let jsonString = String(data: data, encoding: .utf8) else {
+            throw YeelightError.encodingFailed
+        }
+
+        let payload = jsonString + "\r\n"
+        guard let dataToSend = payload.data(using: .utf8) else {
+            throw YeelightError.encodingFailed
+        }
+
         return try await withCheckedThrowingContinuation { continuation in
-            let id = nextId()
+            var hasResumed = false
+            let resumeLock = NSLock()
 
-            let cmd: [String: Any] = [
-                "id": id,
-                "method": method,
-                "params": params
-            ]
+            func safeResume(with result: Result<[String: Any], Error>) {
+                resumeLock.lock()
+                defer { resumeLock.unlock() }
+                guard !hasResumed else { return }
+                hasResumed = true
 
-            guard let data = try? JSONSerialization.data(withJSONObject: cmd, options: []),
-                  let jsonString = String(data: data, encoding: .utf8) else {
-                continuation.resume(throwing: NSError(domain: "App", code: -2, userInfo: [NSLocalizedDescriptionKey: "Encoding error"]))
-                return
+                // Remove handler to prevent duplicate calls
+                self.handlerQueue.async {
+                    self.responseHandlers.removeValue(forKey: id)
+                }
+                continuation.resume(with: result)
             }
 
-            let payload = jsonString + "\r\n"
-            let dataToSend = payload.data(using: .utf8)!
-
-            // Thread-safe handler that only resumes once
-            DispatchQueue.main.async { [weak self] in
-                self?.responseHandlers[id] = { result in
-                    continuation.resume(with: result)
+            // Register handler BEFORE sending (thread-safe)
+            handlerQueue.sync {
+                self.responseHandlers[id] = { result in
+                    safeResume(with: result)
                 }
             }
 
-            // Timeout mechanism - uses handler to ensure single resume
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
-                if let handler = self?.responseHandlers.removeValue(forKey: id) {
-                    handler(.failure(NSError(domain: "App", code: -3, userInfo: [NSLocalizedDescriptionKey: "Timeout"])))
-                }
+            // Timeout mechanism
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3.0) {
+                safeResume(with: .failure(YeelightError.timeout))
             }
 
             connection?.send(content: dataToSend, completion: .contentProcessed({ [weak self] error in
                 if let error = error {
                     self?.log("Send error: \(error)")
-                    DispatchQueue.main.async {
-                        if let handler = self?.responseHandlers.removeValue(forKey: id) {
-                            handler(.failure(error))
-                        }
-                    }
+                    safeResume(with: .failure(error))
                 } else {
                     self?.log("TX: \(jsonString)")
                 }
@@ -222,8 +259,9 @@ class YeelightClient: ObservableObject {
         currentId += 1
         return currentId
     }
-    
-    private func log(_ msg: String) {
+
+    private func log(_ msg: String, level: OSLogType = .debug) {
+        logger.log(level: level, "\(msg, privacy: .public)")
         DispatchQueue.main.async {
             self.logs.append("[\(Date())] \(msg)")
             if self.logs.count > 100 { self.logs.removeFirst() }
@@ -281,41 +319,60 @@ class YeelightClient: ObservableObject {
         }
     }
     
-    // MARK: - User Intent Actions (Debounced in View Model usually, but methods here)
-    
+    // MARK: - User Intent Actions
+
+    private func executeCommand(_ method: String, params: [Any]) {
+        Task {
+            do {
+                _ = try await sendCommand(method, params: params)
+            } catch {
+                log("Command '\(method)' failed: \(error.localizedDescription)", level: .error)
+                await MainActor.run {
+                    self.lastError = error.localizedDescription
+                }
+            }
+        }
+    }
+
     func setPower(_ on: Bool) {
         state.power = on  // Update immediately for UI
-        Task { try? await sendCommand("set_power", params: [on ? "on" : "off", "smooth", 500]) }
+        executeCommand("set_power", params: [on ? "on" : "off", "smooth", 500])
     }
-    
+
     func setBrightness(_ val: Int) {
-        Task { try? await sendCommand("set_bright", params: [val, "smooth", 500]) }
+        state.brightness = val
+        executeCommand("set_bright", params: [val, "smooth", 500])
     }
-    
+
     func setCt(_ val: Int) {
-        Task { try? await sendCommand("set_ct_abx", params: [val, "smooth", 500]) }
+        state.ct = val
+        executeCommand("set_ct_abx", params: [val, "smooth", 500])
     }
-    
+
     func setRgb(_ val: Int) {
-        Task { try? await sendCommand("set_rgb", params: [val, "smooth", 500]) }
+        state.rgb = val
+        executeCommand("set_rgb", params: [val, "smooth", 500])
     }
 
     // Background
     func setBgPower(_ on: Bool) {
         state.bgPower = on  // Update immediately for UI
-        Task { try? await sendCommand("bg_set_power", params: [on ? "on" : "off", "smooth", 500]) }
+        executeCommand("bg_set_power", params: [on ? "on" : "off", "smooth", 500])
     }
-    
+
     func setBgBrightness(_ val: Int) {
-        Task { try? await sendCommand("bg_set_bright", params: [val, "smooth", 500]) }
+        state.bgBrightness = val
+        executeCommand("bg_set_bright", params: [val, "smooth", 500])
     }
-    
+
     func setBgCt(_ val: Int) {
-        Task { try? await sendCommand("bg_set_ct_abx", params: [val, "smooth", 500]) }
+        state.bgCt = val
+        executeCommand("bg_set_ct_abx", params: [val, "smooth", 500])
     }
-    
+
     func setBgRgb(_ val: Int) {
-        Task { try? await sendCommand("bg_set_rgb", params: [val, "smooth", 500]) }
+        state.bgRgb = val
+        executeCommand("bg_set_rgb", params: [val, "smooth", 500])
     }
 
     // MARK: - Animation Effects
@@ -334,7 +391,13 @@ class YeelightClient: ObservableObject {
 
             while !Task.isCancelled {
                 let color = isRed ? red : blue
-                try? await sendCommand("set_rgb", params: [color, "sudden", 0])
+                do {
+                    _ = try await sendCommand("set_rgb", params: [color, "sudden", 0])
+                } catch {
+                    if !Task.isCancelled {
+                        log("Police mode error: \(error.localizedDescription)", level: .error)
+                    }
+                }
                 isRed.toggle()
                 try? await Task.sleep(nanoseconds: 300_000_000) // 300ms
             }
@@ -356,7 +419,13 @@ class YeelightClient: ObservableObject {
             var index = 0
 
             while !Task.isCancelled {
-                try? await sendCommand("set_rgb", params: [colors[index], "smooth", 500])
+                do {
+                    _ = try await sendCommand("set_rgb", params: [colors[index], "smooth", 500])
+                } catch {
+                    if !Task.isCancelled {
+                        log("Rainbow mode error: \(error.localizedDescription)", level: .error)
+                    }
+                }
                 index = (index + 1) % colors.count
                 try? await Task.sleep(nanoseconds: 800_000_000) // 800ms
             }
