@@ -56,20 +56,25 @@ struct PopoverView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "lightbulb.fill")
                         .font(.system(size: 14))
+                        .accessibilityHidden(true)
                     Text(vm.selectedDevice?.displayName ?? "No Device")
                         .font(.system(size: 13, weight: .medium))
                     Image(systemName: "chevron.down")
                         .font(.system(size: 9))
                         .foregroundColor(.secondary)
+                        .accessibilityHidden(true)
                 }
             }
             .menuStyle(.borderlessButton)
             .fixedSize()
+            .accessibilityLabel("Select device")
+            .accessibilityHint("Currently selected: \(vm.selectedDevice?.displayName ?? "None")")
 
             Spacer()
 
             if let client = vm.client {
                 StatusDot(status: client.status)
+                    .accessibilityLabel("Connection status: \(client.status.rawValue)")
             }
         }
         .padding(.horizontal, 16)
@@ -79,7 +84,9 @@ struct PopoverView: View {
     private var connectingView: some View {
         VStack(spacing: 20) {
             if vm.client?.status == .connecting {
-                ProgressView().scaleEffect(1.2)
+                ProgressView()
+                    .scaleEffect(1.2)
+                    .accessibilityLabel("Connecting")
                 Text("Connecting to \(vm.selectedDevice?.displayName ?? "device")...")
                     .font(.callout)
                     .foregroundColor(.secondary)
@@ -87,11 +94,15 @@ struct PopoverView: View {
                 Image(systemName: "exclamationmark.triangle")
                     .font(.system(size: 32))
                     .foregroundColor(.orange)
+                    .accessibilityHidden(true)
                 Text(vm.client?.lastError ?? "Connection failed")
                     .font(.callout)
                     .foregroundColor(.secondary)
+                    .accessibilityLabel("Error: \(vm.client?.lastError ?? "Connection failed")")
             } else {
-                ProgressView().scaleEffect(1.2)
+                ProgressView()
+                    .scaleEffect(1.2)
+                    .accessibilityLabel("Searching for devices")
                 Text("Searching...")
                     .font(.callout)
                     .foregroundColor(.secondary)
@@ -103,6 +114,7 @@ struct PopoverView: View {
                 }
             }
             .buttonStyle(.bordered)
+            .accessibilityHint("Retry connection to device")
         }
         .frame(height: 200)
         .frame(maxWidth: .infinity)
@@ -114,6 +126,7 @@ struct PopoverView: View {
                 Image(systemName: "gear")
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Settings")
 
             Spacer()
 
@@ -121,6 +134,8 @@ struct PopoverView: View {
                 Image(systemName: "arrow.clockwise")
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Refresh")
+            .accessibilityHint("Refresh device state")
 
             Spacer()
 
@@ -129,14 +144,19 @@ struct PopoverView: View {
             }
             .buttonStyle(.plain)
             .font(.system(size: 11))
+            .accessibilityHint("Quit application")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .background(Color.black.opacity(0.03))
     }
 
-    func openSettings() {
-        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+    private func openSettings() {
+        if #available(macOS 14.0, *) {
+            NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+        } else {
+            NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil)
+        }
     }
 }
 
@@ -147,6 +167,10 @@ struct ConnectedContentView: View {
     @Binding var brightness: Double
     @Binding var colorTemp: Double
     @Binding var bgBrightness: Double
+    @State private var isUserEditing = false
+    @State private var hue: Double = 0.0
+    @State private var saturation: Double = 1.0
+    @State private var showColorPicker = false
 
     var body: some View {
         if client.status == .connected {
@@ -164,6 +188,7 @@ struct ConnectedContentView: View {
         VStack(spacing: 16) {
             ProgressView()
                 .scaleEffect(1.2)
+                .accessibilityLabel("Loading device state")
             Text("Loading state...")
                 .font(.callout)
                 .foregroundColor(.secondary)
@@ -197,17 +222,57 @@ struct ConnectedContentView: View {
         }
         .onAppear {
             syncState()
-            client.refreshState()
         }
-        .onChange(of: client.state.brightness) { val in brightness = Double(val) }
-        .onChange(of: client.state.ct) { val in colorTemp = Double(val) }
-        .onChange(of: client.state.bgBrightness) { val in bgBrightness = Double(val) }
+        .onChange(of: client.state.brightness) { _, newValue in
+            guard !isUserEditing else { return }
+            brightness = Double(newValue)
+        }
+        .onChange(of: client.state.ct) { _, newValue in
+            guard !isUserEditing else { return }
+            colorTemp = Double(newValue)
+        }
+        .onChange(of: client.state.bgBrightness) { _, newValue in
+            guard !isUserEditing else { return }
+            bgBrightness = Double(newValue)
+        }
     }
 
     private func syncState() {
         brightness = Double(client.state.brightness)
         colorTemp = Double(max(1700, client.state.ct))
         bgBrightness = Double(client.state.bgBrightness)
+        if let rgb = client.state.bgRgb {
+            let (h, s) = rgbToHueSaturation(rgb)
+            hue = h
+            saturation = s
+        }
+    }
+
+    private func rgbToHueSaturation(_ rgb: Int) -> (Double, Double) {
+        let r = Double((rgb >> 16) & 0xFF) / 255.0
+        let g = Double((rgb >> 8) & 0xFF) / 255.0
+        let b = Double(rgb & 0xFF) / 255.0
+
+        let maxC = max(r, g, b)
+        let minC = min(r, g, b)
+        let delta = maxC - minC
+
+        var h: Double = 0
+        let s: Double = maxC == 0 ? 0 : delta / maxC
+
+        if delta > 0 {
+            if maxC == r {
+                h = ((g - b) / delta).truncatingRemainder(dividingBy: 6)
+            } else if maxC == g {
+                h = (b - r) / delta + 2
+            } else {
+                h = (r - g) / delta + 4
+            }
+            h = h / 6
+            if h < 0 { h += 1 }
+        }
+
+        return (h, s)
     }
 
     private var mainLightSection: some View {
@@ -219,19 +284,29 @@ struct ConnectedContentView: View {
 
             VStack(spacing: 20) {
                 HStack(spacing: 12) {
-                    Image(systemName: "sun.min").foregroundColor(.secondary)
+                    Image(systemName: "sun.min")
+                        .foregroundColor(.secondary)
+                        .accessibilityHidden(true)
                     Slider(value: $brightness, in: 1...100, onEditingChanged: { editing in
+                        isUserEditing = editing
                         if !editing { client.setBrightness(Int(brightness)) }
                     })
-                    Image(systemName: "sun.max").foregroundColor(.secondary)
+                    .accessibilityLabel("Brightness")
+                    .accessibilityValue("\(Int(brightness))%")
+                    Image(systemName: "sun.max")
+                        .foregroundColor(.secondary)
+                        .accessibilityHidden(true)
                 }
 
                 VStack(spacing: 12) {
                     HStack(spacing: 12) {
                         Text("2700K").font(.caption).foregroundColor(.secondary)
                         Slider(value: $colorTemp, in: 1700...6500, onEditingChanged: { editing in
+                            isUserEditing = editing
                             if !editing { client.setCt(Int(colorTemp)) }
                         })
+                        .accessibilityLabel("Color temperature")
+                        .accessibilityValue("\(Int(colorTemp)) Kelvin")
                         Text("6500K").font(.caption).foregroundColor(.secondary)
                     }
 
@@ -239,12 +314,15 @@ struct ConnectedContentView: View {
                         PillButton(label: "Warm", isSelected: Int(colorTemp) == 2700) {
                             colorTemp = 2700; client.setCt(2700)
                         }
+                        .accessibilityHint("Set color temperature to 2700K")
                         PillButton(label: "Neutral", isSelected: Int(colorTemp) == 4000) {
                             colorTemp = 4000; client.setCt(4000)
                         }
+                        .accessibilityHint("Set color temperature to 4000K")
                         PillButton(label: "Cool", isSelected: Int(colorTemp) == 6500) {
                             colorTemp = 6500; client.setCt(6500)
                         }
+                        .accessibilityHint("Set color temperature to 6500K")
                     }
                 }
             }
@@ -259,29 +337,100 @@ struct ConnectedContentView: View {
                 set: { client.setBgPower($0) }
             ))
 
-            VStack(spacing: 20) {
-                HStack(spacing: 12) {
-                    Image(systemName: "sun.min").foregroundColor(.secondary)
-                    Slider(value: $bgBrightness, in: 1...100, onEditingChanged: { editing in
-                        if !editing { client.setBgBrightness(Int(bgBrightness)) }
-                    })
-                    Image(systemName: "sun.max").foregroundColor(.secondary)
-                }
+            HStack(spacing: 12) {
+                // Brightness slider
+                Image(systemName: "sun.min")
+                    .foregroundColor(.secondary)
+                    .accessibilityHidden(true)
+                Slider(value: $bgBrightness, in: 1...100, onEditingChanged: { editing in
+                    isUserEditing = editing
+                    if !editing { client.setBgBrightness(Int(bgBrightness)) }
+                })
+                .accessibilityLabel("Ambilight brightness")
+                .accessibilityValue("\(Int(bgBrightness))%")
+                Image(systemName: "sun.max")
+                    .foregroundColor(.secondary)
+                    .accessibilityHidden(true)
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 14) {
-                        ColorCircle(color: .red) { client.setBgRgb(0xFF0000) }
-                        ColorCircle(color: .blue) { client.setBgRgb(0x0000FF) }
-                        ColorCircle(color: .green) { client.setBgRgb(0x00FF00) }
-                        ColorCircle(color: .purple) { client.setBgRgb(0x800080) }
-                        ColorCircle(color: .orange) { client.setBgRgb(0xFFA500) }
-                        ColorCircle(color: .cyan) { client.setBgRgb(0x00FFFF) }
-                        ColorCircle(color: .white) { client.setBgRgb(0xFFFFFF) }
+                // Color button with popover
+                Button(action: { showColorPicker.toggle() }) {
+                    Circle()
+                        .fill(Color(hue: hue, saturation: saturation, brightness: 1))
+                        .frame(width: 24, height: 24)
+                        .overlay(Circle().strokeBorder(Color.primary.opacity(0.3), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Select color")
+                .popover(isPresented: $showColorPicker, arrowEdge: .bottom) {
+                    VStack(spacing: 16) {
+                        Text("Color")
+                            .font(.headline)
+
+                        // Hue slider
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Hue")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                            HueSlider(hue: $hue) {
+                                let rgb = hueToRgb(hue, saturation: saturation)
+                                client.setBgRgb(rgb)
+                            }
+                            .frame(height: 28)
+                        }
+
+                        // Saturation slider
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Saturation")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                            SaturationSlider(hue: hue, saturation: $saturation) {
+                                let rgb = hueToRgb(hue, saturation: saturation)
+                                client.setBgRgb(rgb)
+                            }
+                            .frame(height: 28)
+                        }
+
+                        // Preview
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(Color(hue: hue, saturation: saturation, brightness: 1))
+                            .frame(height: 40)
+                            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.2), lineWidth: 1))
                     }
+                    .padding()
+                    .frame(width: 220)
                 }
             }
             .padding(.horizontal, 4)
         }
+    }
+
+    private func hueToRgb(_ h: Double, saturation s: Double) -> Int {
+        let v: Double = 1.0 // Full brightness
+        let c = v * s
+        let x = c * (1 - abs((h * 6).truncatingRemainder(dividingBy: 2) - 1))
+        let m = v - c
+
+        var r: Double = 0, g: Double = 0, b: Double = 0
+        let hue6 = h * 6
+
+        if hue6 < 1 {
+            r = c; g = x; b = 0
+        } else if hue6 < 2 {
+            r = x; g = c; b = 0
+        } else if hue6 < 3 {
+            r = 0; g = c; b = x
+        } else if hue6 < 4 {
+            r = 0; g = x; b = c
+        } else if hue6 < 5 {
+            r = x; g = 0; b = c
+        } else {
+            r = c; g = 0; b = x
+        }
+
+        let red = Int((r + m) * 255)
+        let green = Int((g + m) * 255)
+        let blue = Int((b + m) * 255)
+        return (red << 16) | (green << 8) | blue
     }
 
     private var presetsSection: some View {
@@ -401,6 +550,104 @@ struct StatusDot: View {
     }
 }
 
+struct HueSlider: View {
+    @Binding var hue: Double
+    let onChanged: () -> Void
+
+    private let rainbowGradient = LinearGradient(
+        colors: stride(from: 0.0, through: 1.0, by: 0.05).map {
+            Color(hue: $0, saturation: 1, brightness: 1)
+        },
+        startPoint: .leading,
+        endPoint: .trailing
+    )
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                // Rainbow background
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(rainbowGradient)
+
+                // Thumb
+                Circle()
+                    .fill(Color(hue: hue, saturation: 1, brightness: 1))
+                    .overlay(Circle().strokeBorder(Color.white, lineWidth: 2))
+                    .shadow(color: .black.opacity(0.3), radius: 2, x: 0, y: 1)
+                    .frame(width: 22, height: 22)
+                    .offset(x: hue * (geometry.size.width - 22))
+            }
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        let newHue = max(0, min(1, value.location.x / geometry.size.width))
+                        hue = newHue
+                    }
+                    .onEnded { _ in
+                        onChanged()
+                    }
+            )
+            .simultaneousGesture(
+                TapGesture()
+                    .onEnded {
+                        onChanged()
+                    }
+            )
+        }
+    }
+}
+
+struct SaturationSlider: View {
+    let hue: Double
+    @Binding var saturation: Double
+    let onChanged: () -> Void
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                // Saturation gradient (white to full color)
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color.white,
+                                Color(hue: hue, saturation: 1, brightness: 1)
+                            ],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+
+                // Thumb
+                Circle()
+                    .fill(Color(hue: hue, saturation: saturation, brightness: 1))
+                    .overlay(Circle().strokeBorder(Color.white, lineWidth: 2))
+                    .shadow(color: .black.opacity(0.3), radius: 2, x: 0, y: 1)
+                    .frame(width: 22, height: 22)
+                    .offset(x: saturation * (geometry.size.width - 22))
+            }
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        let newSat = max(0, min(1, value.location.x / geometry.size.width))
+                        saturation = newSat
+                    }
+                    .onEnded { _ in
+                        onChanged()
+                    }
+            )
+            .simultaneousGesture(
+                TapGesture()
+                    .onEnded {
+                        onChanged()
+                    }
+            )
+        }
+    }
+}
+
 struct PillButton: View {
     let label: String
     let isSelected: Bool
@@ -441,21 +688,6 @@ struct ScenePill: View {
     }
 }
 
-struct ColorCircle: View {
-    let color: Color
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Circle()
-                .fill(color)
-                .frame(width: 24, height: 24)
-                .overlay(Circle().strokeBorder(Color.primary.opacity(0.2), lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 struct SettingsView: View {
     @EnvironmentObject var vm: AppViewModel
     @State private var manualIP: String = ""
@@ -463,19 +695,32 @@ struct SettingsView: View {
     var body: some View {
         TabView {
             VStack(spacing: 0) {
-                List(vm.discovery.discoveredDevices) { dev in
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(dev.displayName).font(.headline)
-                            Text(dev.ip).font(.caption).foregroundColor(.secondary)
+                List {
+                    ForEach(vm.discovery.discoveredDevices) { dev in
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(dev.displayName).font(.headline)
+                                Text(dev.ip).font(.caption).foregroundColor(.secondary)
+                            }
+                            Spacer()
+                            if vm.selectedDevice?.id == dev.id {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundColor(.green)
+                                    .accessibilityLabel("Selected")
+                            }
                         }
-                        Spacer()
-                        if vm.selectedDevice?.id == dev.id {
-                            Image(systemName: "checkmark.circle.fill").foregroundColor(.green)
+                        .contentShape(Rectangle())
+                        .onTapGesture { vm.selectDevice(dev) }
+                        .accessibilityLabel("\(dev.displayName), \(dev.ip)")
+                        .accessibilityHint(vm.selectedDevice?.id == dev.id ? "Currently selected" : "Tap to select")
+                        .contextMenu {
+                            Button(role: .destructive) {
+                                vm.removeDevice(dev)
+                            } label: {
+                                Label("Remove", systemImage: "trash")
+                            }
                         }
                     }
-                    .contentShape(Rectangle())
-                    .onTapGesture { vm.selectDevice(dev) }
                 }
 
                 Divider()
@@ -483,10 +728,14 @@ struct SettingsView: View {
                 HStack {
                     TextField("IP Address", text: $manualIP)
                         .textFieldStyle(.roundedBorder)
+                        .accessibilityLabel("Manual IP address")
+                        .accessibilityHint("Enter device IP address manually")
                     Button("Connect") {
                         vm.connectManual(ip: manualIP)
+                        manualIP = ""
                     }
                     .disabled(manualIP.isEmpty)
+                    .accessibilityHint("Connect to device at entered IP address")
                 }
                 .padding()
             }
@@ -497,6 +746,7 @@ struct SettingsView: View {
                     .font(.system(.caption, design: .monospaced))
                     .padding()
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
             }
             .tabItem { Label("Console", systemImage: "terminal") }
         }
