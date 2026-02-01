@@ -5,23 +5,43 @@
 
 import Foundation
 import Network
+import os.log
+
+private let logger = Logger(subsystem: "com.ahmetaltun.yeelightmac", category: "Discovery")
 
 class DeviceDiscovery: ObservableObject {
     @Published var discoveredDevices: [YeelightDevice] = []
 
     private var connection: NWConnection?
-    private var responseConnection: NWConnection?
     private let queue = DispatchQueue(label: "com.yeelight.discovery")
     private var isSearching = false
+    private var timeoutWorkItem: DispatchWorkItem?
+
+    deinit {
+        stopDiscovery()
+        logger.info("DeviceDiscovery deinitialized")
+    }
 
     func startDiscovery() {
         guard !isSearching else { return }
         isSearching = true
-        print("[Discovery] Starting...")
+        logger.info("Starting discovery...")
         sendMSearch()
     }
 
+    func stopDiscovery() {
+        timeoutWorkItem?.cancel()
+        timeoutWorkItem = nil
+        connection?.cancel()
+        connection = nil
+        isSearching = false
+    }
+
     private func sendMSearch() {
+        // Cancel any existing connection first
+        connection?.cancel()
+        connection = nil
+
         let message = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1982\r\nMAN: \"ssdp:discover\"\r\nST: wifi_bulb\r\n"
 
         let host = NWEndpoint.Host("239.255.255.250")
@@ -33,23 +53,28 @@ class DeviceDiscovery: ObservableObject {
         connection = NWConnection(host: host, port: port, using: params)
 
         connection?.stateUpdateHandler = { [weak self] state in
+            guard let self = self else { return }
             switch state {
             case .ready:
-                print("[Discovery] Connection ready, sending M-SEARCH...")
-                self?.connection?.send(content: message.data(using: .utf8), completion: .contentProcessed({ error in
+                logger.debug("Connection ready, sending M-SEARCH...")
+                self.connection?.send(content: message.data(using: .utf8), completion: .contentProcessed({ error in
                     if let error = error {
-                        print("[Discovery] Send error: \(error)")
+                        logger.error("Send error: \(error.localizedDescription)")
                     } else {
-                        print("[Discovery] M-SEARCH sent successfully")
+                        logger.debug("M-SEARCH sent successfully")
                     }
                 }))
                 // Listen for responses on the same connection
-                self?.receiveResponses()
+                self.receiveResponses()
             case .failed(let error):
-                print("[Discovery] Connection failed: \(error)")
-                self?.isSearching = false
+                logger.error("Connection failed: \(error.localizedDescription)")
+                DispatchQueue.main.async {
+                    self.isSearching = false
+                }
             case .cancelled:
-                self?.isSearching = false
+                DispatchQueue.main.async {
+                    self.isSearching = false
+                }
             default:
                 break
             }
@@ -58,29 +83,35 @@ class DeviceDiscovery: ObservableObject {
         connection?.start(queue: queue)
 
         // Stop after 3 seconds
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
-            self?.connection?.cancel()
-            self?.connection = nil
-            self?.isSearching = false
+        timeoutWorkItem?.cancel()
+        let workItem = DispatchWorkItem { [weak self] in
+            self?.stopDiscovery()
         }
+        timeoutWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0, execute: workItem)
     }
 
     private func receiveResponses() {
-        connection?.receiveMessage { [weak self] data, _, isComplete, error in
-            guard let self = self else { return }
+        guard let conn = connection else { return }
+
+        conn.receiveMessage { [weak self] data, _, isComplete, error in
+            guard let self = self, self.connection != nil else { return }
 
             if let error = error {
-                print("[Discovery] Receive error: \(error)")
+                // Don't log cancellation errors
+                if (error as NSError).code != 89 { // ECANCELED
+                    logger.error("Receive error: \(error.localizedDescription)")
+                }
                 return
             }
 
             if let data = data, let message = String(data: data, encoding: .utf8) {
-                print("[Discovery] Received response:\n\(message)")
+                logger.debug("Received response")
                 self.parse(message)
             }
 
-            // Keep receiving
-            if !isComplete {
+            // Keep receiving only if not complete and connection still active
+            if !isComplete && self.connection != nil {
                 self.receiveResponses()
             }
         }
@@ -98,10 +129,8 @@ class DeviceDiscovery: ObservableObject {
             }
         }
 
-        print("[Discovery] Parsed headers: \(headers)")
-
         guard let location = headers["location"] else {
-            print("[Discovery] No location header found")
+            logger.warning("No location header found in response")
             return
         }
 
@@ -128,7 +157,7 @@ class DeviceDiscovery: ObservableObject {
 
         DispatchQueue.main.async {
             if !self.discoveredDevices.contains(where: { $0.ip == device.ip }) {
-                print("[Discovery] Found device: \(device.displayName) at \(device.ip)")
+                logger.info("Found device: \(device.displayName) at \(device.ip)")
                 self.discoveredDevices.append(device)
             }
         }
