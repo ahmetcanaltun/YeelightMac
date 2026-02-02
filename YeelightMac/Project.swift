@@ -18,6 +18,21 @@ let project = Project(
                 "CODE_SIGN_IDENTITY": "-",
                 "CODE_SIGNING_REQUIRED": "NO"
             ])
+        ),
+        .target(
+            name: "YeelightMacTests",
+            destinations: .macOS,
+            product: .unitTests,
+            bundleId: "com.ahmetaltun.yeelightmac.tests",
+            deploymentTargets: .macOS("13.0"),
+            sources: ["Tests/YeelightMacTests/**"],
+            dependencies: [
+                .target(name: "YeelightMac")
+            ],
+            settings: .settings(base: [
+                "CODE_SIGN_IDENTITY": "-",
+                "CODE_SIGNING_REQUIRED": "NO"
+            ])
         )
     ]
 )
