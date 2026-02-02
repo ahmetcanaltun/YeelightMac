@@ -8,12 +8,32 @@ let project = Project(
             destinations: .macOS,
             product: .app,
             bundleId: "com.ahmetaltun.yeelightmac",
-            deploymentTargets: .macOS("13.0"),
+            deploymentTargets: .macOS("14.0"),
             infoPlist: .extendingDefault(with: [
                 "LSUIElement": true,
                 "NSAppTransportSecurity": ["NSAllowsArbitraryLoads": true]
             ]),
             sources: ["Sources/YeelightMac/**"],
+            dependencies: [
+                .target(name: "YeelightWidgetExtension")
+            ],
+            settings: .settings(base: [
+                "CODE_SIGN_IDENTITY": "-",
+                "CODE_SIGNING_REQUIRED": "NO"
+            ])
+        ),
+        .target(
+            name: "YeelightWidgetExtension",
+            destinations: .macOS,
+            product: .appExtension,
+            bundleId: "com.ahmetaltun.yeelightmac.widget",
+            deploymentTargets: .macOS("14.0"),
+            infoPlist: .extendingDefault(with: [
+                "NSExtension": [
+                    "NSExtensionPointIdentifier": "com.apple.widgetkit-extension"
+                ]
+            ]),
+            sources: ["Sources/YeelightWidget/**"],
             settings: .settings(base: [
                 "CODE_SIGN_IDENTITY": "-",
                 "CODE_SIGNING_REQUIRED": "NO"
@@ -24,7 +44,7 @@ let project = Project(
             destinations: .macOS,
             product: .unitTests,
             bundleId: "com.ahmetaltun.yeelightmac.tests",
-            deploymentTargets: .macOS("13.0"),
+            deploymentTargets: .macOS("14.0"),
             sources: ["Tests/YeelightMacTests/**"],
             dependencies: [
                 .target(name: "YeelightMac")
