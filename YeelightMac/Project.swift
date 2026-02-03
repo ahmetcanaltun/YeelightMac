@@ -14,6 +14,7 @@ let project = Project(
                 "NSAppTransportSecurity": ["NSAllowsArbitraryLoads": true]
             ]),
             sources: ["Sources/YeelightMac/**"],
+            resources: ["Sources/YeelightMac/Resources/**"],
             dependencies: [
                 .target(name: "YeelightWidgetExtension")
             ],
