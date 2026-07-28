@@ -12,12 +12,37 @@ private let logger = Logger(subsystem: "com.ahmetaltun.yeelightmac", category: "
 class DeviceDiscovery: ObservableObject {
     @Published var discoveredDevices: [YeelightDevice] = []
 
-    private var connection: NWConnection?
+    /// One connection per usable interface. A Mac docked over Ethernet while
+    /// also on Wi-Fi has two interfaces on the same subnet, and a single
+    /// multicast send goes out of whichever one the routing table picks —
+    /// which is frequently not the one the lights are reachable on.
+    private var connections: [NWConnection] = []
     private let queue = DispatchQueue(label: "com.yeelight.discovery")
     private var isSearching = false
     private var timeoutWorkItem: DispatchWorkItem?
 
+    private let pathMonitor = NWPathMonitor()
+    private var availableInterfaces: [NWInterface] = []
+
+    private static let mSearch = """
+    M-SEARCH * HTTP/1.1\r
+    HOST: 239.255.255.250:1982\r
+    MAN: "ssdp:discover"\r
+    ST: wifi_bulb\r\n
+    """
+
+    init() {
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            // Wired and Wi-Fi only; loopback or a VPN tunnel will never see a bulb.
+            self?.availableInterfaces = path.availableInterfaces.filter {
+                $0.type == .wifi || $0.type == .wiredEthernet
+            }
+        }
+        pathMonitor.start(queue: queue)
+    }
+
     deinit {
+        pathMonitor.cancel()
         stopDiscovery()
         logger.info("DeviceDiscovery deinitialized")
     }
@@ -32,55 +57,52 @@ class DeviceDiscovery: ObservableObject {
     func stopDiscovery() {
         timeoutWorkItem?.cancel()
         timeoutWorkItem = nil
-        connection?.cancel()
-        connection = nil
+        connections.forEach { $0.cancel() }
+        connections.removeAll()
         isSearching = false
     }
 
     private func sendMSearch() {
-        // Cancel any existing connection first
-        connection?.cancel()
-        connection = nil
+        connections.forEach { $0.cancel() }
+        connections.removeAll()
 
-        let message = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1982\r\nMAN: \"ssdp:discover\"\r\nST: wifi_bulb\r\n"
+        // If the monitor has not reported yet, fall back to a single default-routed
+        // send rather than skipping discovery entirely.
+        let targets: [NWInterface?] = availableInterfaces.isEmpty ? [nil] : availableInterfaces
 
-        let host = NWEndpoint.Host("239.255.255.250")
-        let port = NWEndpoint.Port(integerLiteral: 1982)
+        for interface in targets {
+            let params = NWParameters.udp
+            params.allowLocalEndpointReuse = true
+            params.requiredInterface = interface
 
-        let params = NWParameters.udp
-        params.allowLocalEndpointReuse = true
+            let connection = NWConnection(
+                host: NWEndpoint.Host("239.255.255.250"),
+                port: NWEndpoint.Port(integerLiteral: 1982),
+                using: params
+            )
 
-        connection = NWConnection(host: host, port: port, using: params)
-
-        connection?.stateUpdateHandler = { [weak self] state in
-            guard let self = self else { return }
-            switch state {
-            case .ready:
-                logger.debug("Connection ready, sending M-SEARCH...")
-                self.connection?.send(content: message.data(using: .utf8), completion: .contentProcessed({ error in
-                    if let error = error {
-                        logger.error("Send error: \(error.localizedDescription)")
-                    } else {
-                        logger.debug("M-SEARCH sent successfully")
-                    }
-                }))
-                // Listen for responses on the same connection
-                self.receiveResponses()
-            case .failed(let error):
-                logger.error("Connection failed: \(error.localizedDescription)")
-                DispatchQueue.main.async {
-                    self.isSearching = false
+            connection.stateUpdateHandler = { [weak self, weak connection] state in
+                guard let self = self, let connection = connection else { return }
+                switch state {
+                case .ready:
+                    let name = interface?.name ?? "default"
+                    logger.debug("Sending M-SEARCH on \(name, privacy: .public)")
+                    connection.send(content: Self.mSearch.data(using: .utf8), completion: .contentProcessed({ error in
+                        if let error = error {
+                            logger.error("Send error on \(name, privacy: .public): \(error.localizedDescription)")
+                        }
+                    }))
+                    self.receiveResponses(on: connection)
+                case .failed(let error):
+                    logger.error("Discovery connection failed: \(error.localizedDescription)")
+                default:
+                    break
                 }
-            case .cancelled:
-                DispatchQueue.main.async {
-                    self.isSearching = false
-                }
-            default:
-                break
             }
-        }
 
-        connection?.start(queue: queue)
+            connection.start(queue: queue)
+            connections.append(connection)
+        }
 
         // Stop after 3 seconds
         timeoutWorkItem?.cancel()
@@ -91,11 +113,9 @@ class DeviceDiscovery: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.0, execute: workItem)
     }
 
-    private func receiveResponses() {
-        guard let conn = connection else { return }
-
-        conn.receiveMessage { [weak self] data, _, isComplete, error in
-            guard let self = self, self.connection != nil else { return }
+    private func receiveResponses(on connection: NWConnection) {
+        connection.receiveMessage { [weak self, weak connection] data, _, isComplete, error in
+            guard let self = self, let connection = connection else { return }
 
             if let error = error {
                 // Don't log cancellation errors
@@ -106,13 +126,11 @@ class DeviceDiscovery: ObservableObject {
             }
 
             if let data = data, let message = String(data: data, encoding: .utf8) {
-                logger.debug("Received response")
                 self.parse(message)
             }
 
-            // Keep receiving only if not complete and connection still active
-            if !isComplete && self.connection != nil {
-                self.receiveResponses()
+            if !isComplete, connection.state == .ready {
+                self.receiveResponses(on: connection)
             }
         }
     }

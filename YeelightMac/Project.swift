@@ -11,7 +11,13 @@ let project = Project(
             deploymentTargets: .macOS("14.0"),
             infoPlist: .extendingDefault(with: [
                 "LSUIElement": true,
-                "NSAppTransportSecurity": ["NSAllowsArbitraryLoads": true]
+                "NSAppTransportSecurity": ["NSAllowsArbitraryLoads": true],
+                // Yeelight discovery is SSDP multicast to 239.255.255.250:1982 and
+                // control is a direct TCP connection, so macOS asks the user for
+                // local network access. Without a description the prompt is blank.
+                "NSLocalNetworkUsageDescription":
+                    "YeelightMac searches your local network for Yeelight devices and controls them directly, without going through the cloud.",
+                "NSBonjourServices": ["_yeelight._tcp"]
             ]),
             sources: ["Sources/YeelightMac/**"],
             resources: ["Sources/YeelightMac/Resources/**"],
