@@ -311,7 +311,10 @@ final class YeelightClient: ObservableObject, @unchecked Sendable {
         // Get all props
         Task {
             do {
-                let props = ["power", "bright", "ct", "rgb", "color_mode", "bg_power", "bg_bright", "bg_rgb", "bg_ct", "bg_lmode"]
+                // "main_power" is asked for too: unsupported names simply come
+                // back as "" and updateState ignores empty values.
+                let props = ["power", "main_power", "bright", "ct", "rgb", "color_mode",
+                             "bg_power", "bg_bright", "bg_rgb", "bg_ct", "bg_lmode"]
                 let result = try await sendCommand("get_prop", params: props)
                 if let values = result["result"] as? [Any] {
                     // Update state manually based on index
@@ -339,19 +342,31 @@ final class YeelightClient: ObservableObject, @unchecked Sendable {
         DispatchQueue.main.async {
             var s = self.state
             
-            if let p = params["power"] as? String { s.power = (p == "on") }
-            if let b = params["bright"] as? String, let val = Int(b) { s.brightness = val }
-            if let c = params["ct"] as? String, let val = Int(c) { s.ct = val }
-            if let rgb = params["rgb"] as? String, let val = Int(rgb) { s.rgb = val }
-            if let m = params["color_mode"] as? String, let val = Int(m) { s.colorMode = val }
+            // A property the device does not recognise comes back as an empty
+            // string, which must not be mistaken for a real value.
+            func string(_ key: String) -> String? {
+                guard let value = params[key] as? String, !value.isEmpty else { return nil }
+                return value
+            }
+            func int(_ key: String) -> Int? { string(key).flatMap(Int.init) }
+
+            // Devices with a background light (e.g. the Monitor Light Bar, model
+            // lamp15) answer get_prop with "power" but push notifications using
+            // "main_power". Reading only "power" silently drops every main-light
+            // change the device reports.
+            if let p = string("main_power") ?? string("power") { s.power = (p == "on") }
+            if let v = int("bright") { s.brightness = v }
+            if let v = int("ct") { s.ct = v }
+            if let v = int("rgb") { s.rgb = v }
+            if let v = int("color_mode") { s.colorMode = v }
 
             // BG
-            if let p = params["bg_power"] as? String { s.bgPower = (p == "on") }
-            if let b = params["bg_bright"] as? String, let val = Int(b) { s.bgBrightness = val }
-            if let c = params["bg_ct"] as? String, let val = Int(c) { s.bgCt = val }
-            if let rgb = params["bg_rgb"] as? String, let val = Int(rgb) { s.bgRgb = val }
-            if let m = params["bg_lmode"] as? String, let val = Int(m) { s.bgMode = val }
-            
+            if let p = string("bg_power") { s.bgPower = (p == "on") }
+            if let v = int("bg_bright") { s.bgBrightness = v }
+            if let v = int("bg_ct") { s.bgCt = v }
+            if let v = int("bg_rgb") { s.bgRgb = v }
+            if let v = int("bg_lmode") { s.bgMode = v }
+
             self.state = s
         }
     }
