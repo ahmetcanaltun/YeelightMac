@@ -63,8 +63,12 @@ class YeelightClient: ObservableObject {
         status = .connecting
         stateLoaded = false
         
+        // Never leave a previous connection dangling — see attemptReconnect().
+        connection?.cancel()
+        connection = nil
+
         let nwParams = NWParameters.tcp
-        
+
         // Timeout config
         let options = NWProtocolTCP.Options()
         options.connectionTimeout = 5 // seconds
@@ -127,6 +131,10 @@ class YeelightClient: ObservableObject {
 
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self = self, self.status != .connected else { return }
+            // Dropping the reference is not enough: an NWConnection stays alive
+            // until it is cancelled, and the device only accepts 4 simultaneous
+            // connections, so leaking one per retry wedges the light completely.
+            self.connection?.cancel()
             self.connection = nil
             self.connect()
         }
