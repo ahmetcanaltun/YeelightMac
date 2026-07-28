@@ -75,7 +75,7 @@ struct PopoverView: View {
 
             if let client = vm.client {
                 StatusDot(status: client.status)
-                    .accessibilityLabel("Connection status: \(client.status.rawValue)")
+                    .accessibilityLabel("Connection status: \(client.status.localizedDescription)")
             }
         }
         .padding(.horizontal, 16)
@@ -532,7 +532,7 @@ struct ConnectedContentView: View {
 // MARK: - Components
 
 struct SectionHeader: View {
-    let title: String
+    let title: LocalizedStringKey
     @Binding var isOn: Bool
 
     var body: some View {
@@ -657,7 +657,7 @@ struct SaturationSlider: View {
 }
 
 struct PillButton: View {
-    let label: String
+    let label: LocalizedStringKey
     let isSelected: Bool
     let action: () -> Void
 
@@ -676,7 +676,7 @@ struct PillButton: View {
 }
 
 struct ScenePill: View {
-    let name: String
+    let name: LocalizedStringKey
     let icon: String
     let action: () -> Void
 

@@ -40,6 +40,13 @@ enum ConnectionStatus: String, CaseIterable {
     case connecting = "Connecting..."
     case connected = "Connected"
     case error = "Error"
+
+    /// The raw values double as localization keys. `Text(String)` does not
+    /// localize, so anything user-facing has to go through this instead of
+    /// reading `rawValue` directly.
+    var localizedDescription: String {
+        String(localized: String.LocalizationValue(rawValue))
+    }
 }
 
 struct YeelightState {
