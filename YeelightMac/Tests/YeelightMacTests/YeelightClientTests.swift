@@ -164,4 +164,25 @@ final class YeelightClientIntegrationTests: XCTestCase {
         client.setBgRgb(0xFF0000)
         XCTAssertEqual(client.state.bgRgb, 0xFF0000)
     }
+
+    /// Regression: the id counter used to be incremented without synchronisation,
+    /// so concurrent commands could share an id and collide in `responseHandlers`.
+    func testCommandIdsAreUniqueUnderConcurrency() {
+        let device = YeelightDevice(id: "test", ip: "127.0.0.1", port: 55443, name: "Test")
+        let client = YeelightClient(device: device)
+
+        let iterations = 500
+        let lock = NSLock()
+        var ids: [Int] = []
+
+        DispatchQueue.concurrentPerform(iterations: iterations) { _ in
+            let id = client.nextId()
+            lock.lock()
+            ids.append(id)
+            lock.unlock()
+        }
+
+        XCTAssertEqual(ids.count, iterations)
+        XCTAssertEqual(Set(ids).count, iterations, "command ids must never repeat")
+    }
 }

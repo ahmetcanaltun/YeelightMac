@@ -32,7 +32,13 @@ enum YeelightError: LocalizedError {
     }
 }
 
-class YeelightClient: ObservableObject {
+/// Marked `@unchecked Sendable` deliberately: mutable state is confined either to
+/// the serial `handlerQueue` (`responseHandlers`, `currentId`) or to the main
+/// queue (every `@Published` property is only ever mutated inside a
+/// `DispatchQueue.main.async` block), and continuation resumption is guarded by
+/// its own `NSLock`. The compiler cannot see that discipline through the
+/// `@Sendable` network callbacks, hence the explicit opt-out.
+final class YeelightClient: ObservableObject, @unchecked Sendable {
     private var connection: NWConnection?
     private let queue = DispatchQueue(label: "com.yeelight.client")
     private let handlerQueue = DispatchQueue(label: "com.yeelight.handlers")
@@ -145,10 +151,19 @@ class YeelightClient: ObservableObject {
             guard let self = self else { return }
             
             if let error = error {
-                self.log("Receive error: \(error)")
+                // Bailing out here without re-arming the receive loop leaves the
+                // connection dead while the UI still shows "Connected", so the
+                // failure has to be surfaced and a reconnect attempted.
+                self.log("Receive error: \(error)", level: .error)
+                DispatchQueue.main.async {
+                    self.isConnected = false
+                    self.status = .error
+                    self.lastError = error.localizedDescription
+                    self.attemptReconnect()
+                }
                 return
             }
-            
+
             if let data = data, !data.isEmpty {
                 if let message = String(data: data, encoding: .utf8) {
                     // Split by newline in case multiple messages arrive together
@@ -263,9 +278,15 @@ class YeelightClient: ObservableObject {
         }
     }
 
-    private func nextId() -> Int {
-        currentId += 1
-        return currentId
+    /// Command ids must be unique: two commands sharing an id would collide in
+    /// `responseHandlers`. `sendCommand` runs from arbitrary Tasks, so the
+    /// counter is confined to the same serial queue that owns the handler map.
+    /// Internal rather than private so the uniqueness guarantee can be tested.
+    func nextId() -> Int {
+        handlerQueue.sync {
+            currentId += 1
+            return currentId
+        }
     }
 
     private func log(_ msg: String, level: OSLogType = .debug) {
