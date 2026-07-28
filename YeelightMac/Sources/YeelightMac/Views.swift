@@ -7,6 +7,7 @@ import SwiftUI
 
 struct PopoverView: View {
     @EnvironmentObject var vm: AppViewModel
+    @Environment(\.openWindow) private var openWindow
     @State private var brightness: Double = 50
     @State private var colorTemp: Double = 4000
     @State private var bgBrightness: Double = 50
@@ -152,11 +153,10 @@ struct PopoverView: View {
     }
 
     private func openSettings() {
-        if #available(macOS 14.0, *) {
-            NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
-        } else {
-            NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil)
-        }
+        // The app is an LSUIElement, so it has to be activated explicitly or the
+        // settings window opens behind whatever the user is currently looking at.
+        NSApp.activate(ignoringOtherApps: true)
+        openWindow(id: SettingsWindow.id)
     }
 }
 

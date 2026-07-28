@@ -7,6 +7,12 @@
 
 import SwiftUI
 
+/// Identifier for the settings window, shared between the scene declaration
+/// and the views that open it via `openWindow`.
+enum SettingsWindow {
+    static let id = "settings"
+}
+
 @main
 struct YeelightMacApp: App {
     @StateObject private var appViewModel = AppViewModel()
@@ -21,10 +27,11 @@ struct YeelightMacApp: App {
         }
         .menuBarExtraStyle(.window)
         
-        Window("Settings", id: "settings") {
+        Window("Settings", id: SettingsWindow.id) {
             SettingsView()
                 .environmentObject(appViewModel)
         }
+        .windowResizability(.contentSize)
         .commands {
             CommandGroup(replacing: .newItem) {} // Disable New
         }
