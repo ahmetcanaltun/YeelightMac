@@ -21,18 +21,9 @@ class AppViewModel: ObservableObject {
     private var retryTimer: Timer?
 
     init() {
-        // Load saved devices from UserDefaults
+        // Load saved devices from UserDefaults. Nothing is seeded: devices come
+        // from SSDP discovery or the manual IP field in Settings.
         loadSavedDevices()
-
-        // Add known fallback IPs if no saved devices exist
-        if discovery.discoveredDevices.isEmpty {
-            let fallbackIPs = ["192.168.0.139", "192.168.0.212"]
-            for ip in fallbackIPs {
-                let device = YeelightDevice(id: ip, ip: ip, port: 55443, name: "Yeelight (\(ip))")
-                discovery.discoveredDevices.append(device)
-            }
-            logger.debug("Added fallback devices")
-        }
 
         // Auto-connect to saved device immediately if available
         let savedIP = UserDefaults.standard.string(forKey: lastDeviceIPKey)

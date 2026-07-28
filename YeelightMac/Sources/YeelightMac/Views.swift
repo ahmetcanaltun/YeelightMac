@@ -27,7 +27,7 @@ struct PopoverView: View {
                                     bgBrightness: $bgBrightness)
                     .id(client.device.id) // Force view recreation when device changes
             } else {
-                connectingView
+                searchingView
             }
 
             Divider()
@@ -82,40 +82,22 @@ struct PopoverView: View {
         .padding(.vertical, 14)
     }
 
-    private var connectingView: some View {
+    /// Shown only while there is no client at all. Connection progress and
+    /// errors belong to a live client and are rendered by `ConnectedContentView`.
+    private var searchingView: some View {
         VStack(spacing: 20) {
-            if vm.client?.status == .connecting {
-                ProgressView()
-                    .scaleEffect(1.2)
-                    .accessibilityLabel("Connecting")
-                Text("Connecting to \(vm.selectedDevice?.displayName ?? "device")...")
-                    .font(.callout)
-                    .foregroundColor(.secondary)
-            } else if vm.client?.status == .error {
-                Image(systemName: "exclamationmark.triangle")
-                    .font(.system(size: 32))
-                    .foregroundColor(.orange)
-                    .accessibilityHidden(true)
-                Text(vm.client?.lastError ?? "Connection failed")
-                    .font(.callout)
-                    .foregroundColor(.secondary)
-                    .accessibilityLabel("Error: \(vm.client?.lastError ?? "Connection failed")")
-            } else {
-                ProgressView()
-                    .scaleEffect(1.2)
-                    .accessibilityLabel("Searching for devices")
-                Text("Searching...")
-                    .font(.callout)
-                    .foregroundColor(.secondary)
-            }
+            ProgressView()
+                .scaleEffect(1.2)
+                .accessibilityLabel("Searching for devices")
+            Text("Searching...")
+                .font(.callout)
+                .foregroundColor(.secondary)
 
             Button("Retry") {
-                if let device = vm.selectedDevice {
-                    vm.selectDevice(device)
-                }
+                vm.rescan()
             }
             .buttonStyle(.bordered)
-            .accessibilityHint("Retry connection to device")
+            .accessibilityHint("Search for devices again")
         }
         .frame(height: 200)
         .frame(maxWidth: .infinity)
@@ -149,7 +131,9 @@ struct PopoverView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .background(Color.black.opacity(0.03))
+        // Color.primary adapts to the appearance; a hardcoded black is invisible
+        // against the dark-mode background.
+        .background(Color.primary.opacity(0.03))
     }
 
     private func openSettings() {

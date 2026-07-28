@@ -86,8 +86,8 @@ final class YeelightClient: ObservableObject, @unchecked Sendable {
         let options = NWProtocolTCP.Options()
         options.connectionTimeout = 5 // seconds
         nwParams.defaultProtocolStack.transportProtocol = options
-        
-        connection = NWConnection(host: NWEndpoint.Host(device.ip), 
+
+        connection = NWConnection(host: NWEndpoint.Host(device.ip),
                                   port: NWEndpoint.Port(integerLiteral: device.port), 
                                   using: nwParams)
         
@@ -370,6 +370,7 @@ final class YeelightClient: ObservableObject, @unchecked Sendable {
             self.state = s
         }
     }
+
     
     // MARK: - User Intent Actions
 

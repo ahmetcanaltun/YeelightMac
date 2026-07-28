@@ -174,7 +174,12 @@ class DeviceDiscovery: ObservableObject {
         )
 
         DispatchQueue.main.async {
-            if !self.discoveredDevices.contains(where: { $0.ip == device.ip }) {
+            if let index = self.discoveredDevices.firstIndex(where: { $0.ip == device.ip }) {
+                // Already known — refresh the liveness timestamp and whatever
+                // capabilities the device reported this time round.
+                self.discoveredDevices[index].lastSeen = Date()
+                self.discoveredDevices[index].support = device.support
+            } else {
                 logger.info("Found device: \(device.displayName) at \(device.ip)")
                 self.discoveredDevices.append(device)
             }
