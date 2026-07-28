@@ -11,22 +11,20 @@ import AppIntents
 
 struct YeelightProvider: TimelineProvider {
     func placeholder(in context: Context) -> YeelightEntry {
-        YeelightEntry(date: Date(), isOn: true, brightness: 80)
+        YeelightEntry(date: Date(), snapshot: .placeholder)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (YeelightEntry) -> Void) {
-        let entry = YeelightEntry(date: Date(), isOn: true, brightness: 80)
-        completion(entry)
+        // The gallery preview should look alive rather than showing a disconnected light.
+        let snapshot = context.isPreview ? .placeholder : WidgetBridge.read()
+        completion(YeelightEntry(date: Date(), snapshot: snapshot))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<YeelightEntry>) -> Void) {
-        // Read state from shared UserDefaults (App Group)
-        let defaults = UserDefaults(suiteName: "group.com.ahmetaltun.yeelightmac")
-        let isOn = defaults?.bool(forKey: "widget.power") ?? false
-        let brightness = defaults?.integer(forKey: "widget.brightness") ?? 50
-
-        let entry = YeelightEntry(date: Date(), isOn: isOn, brightness: brightness)
-        let timeline = Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(60)))
+        let entry = YeelightEntry(date: Date(), snapshot: WidgetBridge.read())
+        // The app reloads the timeline whenever state actually changes; this is
+        // only a backstop in case the app is not running.
+        let timeline = Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(300)))
         completion(timeline)
     }
 }
@@ -35,8 +33,12 @@ struct YeelightProvider: TimelineProvider {
 
 struct YeelightEntry: TimelineEntry {
     let date: Date
-    let isOn: Bool
-    let brightness: Int
+    let snapshot: WidgetBridge.Snapshot
+
+    var isOn: Bool { snapshot.isOn }
+    var brightness: Int { snapshot.brightness }
+    var deviceName: String { snapshot.deviceName }
+    var isConnected: Bool { snapshot.isConnected }
 }
 
 // MARK: - App Intents
@@ -46,16 +48,18 @@ struct ToggleLightIntent: AppIntent {
     static var description = IntentDescription("Toggle the Yeelight on or off")
 
     func perform() async throws -> some IntentResult {
-        let defaults = UserDefaults(suiteName: "group.com.ahmetaltun.yeelightmac")
-        let currentState = defaults?.bool(forKey: "widget.power") ?? false
-        defaults?.set(!currentState, forKey: "widget.power")
-        defaults?.set(true, forKey: "widget.pendingAction")
+        // Optimistically flip the shared state so the widget redraws immediately,
+        // then ask the app to actually talk to the light. If the app is not
+        // running nothing happens on the device and the next timeline refresh
+        // will show the real state again.
+        let current = WidgetBridge.read()
+        WidgetBridge.write(isOn: !current.isOn,
+                           brightness: current.brightness,
+                           deviceName: current.deviceName,
+                           isConnected: current.isConnected)
 
-        // Trigger app to perform the action
-        DistributedNotificationCenter.default().post(
-            name: NSNotification.Name("com.ahmetaltun.yeelightmac.toggleLight"),
-            object: nil
-        )
+        DistributedNotificationCenter.default().post(name: WidgetBridge.Notification.toggle,
+                                                     object: nil)
 
         WidgetCenter.shared.reloadAllTimelines()
         return .result()
@@ -70,12 +74,14 @@ struct SetBrightnessIntent: AppIntent {
     var brightness: Int
 
     func perform() async throws -> some IntentResult {
-        let defaults = UserDefaults(suiteName: "group.com.ahmetaltun.yeelightmac")
-        defaults?.set(brightness, forKey: "widget.brightness")
-        defaults?.set(true, forKey: "widget.pendingAction")
+        let current = WidgetBridge.read()
+        WidgetBridge.write(isOn: current.isOn,
+                           brightness: brightness,
+                           deviceName: current.deviceName,
+                           isConnected: current.isConnected)
 
         DistributedNotificationCenter.default().post(
-            name: NSNotification.Name("com.ahmetaltun.yeelightmac.setBrightness"),
+            name: WidgetBridge.Notification.setBrightness,
             object: nil,
             userInfo: ["brightness": brightness]
         )
@@ -103,10 +109,15 @@ struct YeelightWidgetEntryView: View {
     }
 
     private var smallWidget: some View {
-        VStack(spacing: 12) {
-            Image(systemName: entry.isOn ? "lightbulb.fill" : "lightbulb")
-                .font(.system(size: 36))
-                .foregroundColor(entry.isOn ? .yellow : .gray)
+        VStack(spacing: 10) {
+            // Tapping the bulb toggles the light through the app.
+            Button(intent: ToggleLightIntent()) {
+                Image(systemName: entry.isOn ? "lightbulb.fill" : "lightbulb")
+                    .font(.system(size: 34))
+                    .foregroundColor(entry.isOn ? .yellow : .gray)
+            }
+            .buttonStyle(.plain)
+            .disabled(!entry.isConnected)
 
             Text(entry.isOn ? "On" : "Off")
                 .font(.caption)
@@ -115,6 +126,12 @@ struct YeelightWidgetEntryView: View {
             if entry.isOn {
                 Text("\(entry.brightness)%")
                     .font(.title3.bold())
+            }
+
+            if !entry.isConnected {
+                Text("Disconnected")
+                    .font(.caption2)
+                    .foregroundColor(.secondary)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -125,12 +142,17 @@ struct YeelightWidgetEntryView: View {
         HStack(spacing: 20) {
             // Status
             VStack(spacing: 8) {
-                Image(systemName: entry.isOn ? "lightbulb.fill" : "lightbulb")
-                    .font(.system(size: 40))
-                    .foregroundColor(entry.isOn ? .yellow : .gray)
+                Button(intent: ToggleLightIntent()) {
+                    Image(systemName: entry.isOn ? "lightbulb.fill" : "lightbulb")
+                        .font(.system(size: 40))
+                        .foregroundColor(entry.isOn ? .yellow : .gray)
+                }
+                .buttonStyle(.plain)
+                .disabled(!entry.isConnected)
 
-                Text("Yeelight")
+                Text(entry.deviceName)
                     .font(.headline)
+                    .lineLimit(1)
             }
 
             Divider()
@@ -141,7 +163,7 @@ struct YeelightWidgetEntryView: View {
                     Text("Power")
                         .foregroundColor(.secondary)
                     Spacer()
-                    Text(entry.isOn ? "On" : "Off")
+                    Text(entry.isConnected ? (entry.isOn ? "On" : "Off") : "Disconnected")
                         .bold()
                 }
 
@@ -205,12 +227,12 @@ struct YeelightWidgetBundle: WidgetBundle {
 #Preview(as: .systemSmall) {
     YeelightWidget()
 } timeline: {
-    YeelightEntry(date: .now, isOn: true, brightness: 80)
-    YeelightEntry(date: .now, isOn: false, brightness: 50)
+    YeelightEntry(date: .now, snapshot: .init(isOn: true, brightness: 80, deviceName: "Yeelight", isConnected: true))
+    YeelightEntry(date: .now, snapshot: .init(isOn: false, brightness: 50, deviceName: "Yeelight", isConnected: true))
 }
 
 #Preview(as: .systemMedium) {
     YeelightWidget()
 } timeline: {
-    YeelightEntry(date: .now, isOn: true, brightness: 80)
+    YeelightEntry(date: .now, snapshot: .init(isOn: true, brightness: 80, deviceName: "Yeelight", isConnected: true))
 }

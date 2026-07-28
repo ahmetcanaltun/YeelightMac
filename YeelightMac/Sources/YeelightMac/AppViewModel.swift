@@ -33,6 +33,28 @@ class AppViewModel: ObservableObject {
 
         isSearching = discovery.discoveredDevices.isEmpty
         startDiscoveryLoop()
+        observeWidgetIntents()
+    }
+
+    /// The widget runs in its own process and cannot reach the light, so its
+    /// intents only post a request. This is the half that actually performs it.
+    private func observeWidgetIntents() {
+        let center = DistributedNotificationCenter.default()
+
+        center.addObserver(forName: WidgetBridge.Notification.toggle,
+                           object: nil, queue: .main) { [weak self] _ in
+            guard let client = self?.client else { return }
+            client.setPower(!client.state.power)
+            logger.info("Widget requested power toggle")
+        }
+
+        center.addObserver(forName: WidgetBridge.Notification.setBrightness,
+                           object: nil, queue: .main) { [weak self] note in
+            guard let client = self?.client,
+                  let value = note.userInfo?["brightness"] as? Int else { return }
+            client.setBrightness(value)
+            logger.info("Widget requested brightness \(value)")
+        }
     }
 
     deinit {

@@ -8,6 +8,7 @@
 import Foundation
 import Network
 import Combine
+import WidgetKit
 import os.log
 
 private let logger = Logger(subsystem: "com.ahmetaltun.yeelightmac", category: "YeelightClient")
@@ -368,9 +369,19 @@ final class YeelightClient: ObservableObject, @unchecked Sendable {
             if let v = int("bg_lmode") { s.bgMode = v }
 
             self.state = s
+            self.publishToWidget()
         }
     }
 
+    /// Push the current state into the shared App Group so the widget can render
+    /// it. The widget has no connection of its own, so this is its only source.
+    private func publishToWidget() {
+        WidgetBridge.write(isOn: state.power,
+                           brightness: state.brightness,
+                           deviceName: device.displayName,
+                           isConnected: status == .connected)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
     
     // MARK: - User Intent Actions
 
@@ -394,12 +405,14 @@ final class YeelightClient: ObservableObject, @unchecked Sendable {
     func setPower(_ on: Bool) {
         stopAnimation()
         state.power = on  // Update immediately for UI
+        publishToWidget()
         executeCommand("set_power", params: [on ? "on" : "off", "smooth", 500])
     }
 
     func setBrightness(_ val: Int) {
         stopAnimation()
         state.brightness = val
+        publishToWidget()
         executeCommand("set_bright", params: [val, "smooth", 500])
     }
 

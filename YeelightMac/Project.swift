@@ -1,5 +1,31 @@
 import ProjectDescription
 
+// App Groups need a real team identifier, so the widget can only share state
+// with the app when the bundle is signed with a development identity rather than
+// the ad-hoc "-" signature. A free Apple ID ("Personal Team") is enough.
+//
+// Anyone else building this repo overrides the team with:
+//     TUIST_DEVELOPMENT_TEAM=XXXXXXXXXX tuist generate
+// and with no team at all it still builds ad-hoc — only the widget goes dark.
+let developmentTeam = Environment.developmentTeam.getString(default: "LDLS3XMYC9")
+let isSigned = !developmentTeam.isEmpty
+
+let signing: SettingsDictionary = isSigned
+    ? [
+        "CODE_SIGN_IDENTITY": "Apple Development",
+        "CODE_SIGN_STYLE": "Automatic",
+        "DEVELOPMENT_TEAM": .string(developmentTeam)
+      ]
+    : [
+        "CODE_SIGN_IDENTITY": "-",
+        "CODE_SIGNING_REQUIRED": "NO"
+      ]
+
+/// Entitlements only make sense when there is a team to scope them to.
+func entitlements(_ path: String) -> Entitlements? {
+    isSigned ? .file(path: .relativeToRoot("YeelightMac/\(path)")) : nil
+}
+
 let project = Project(
     name: "YeelightMac",
     targets: [
@@ -19,15 +45,13 @@ let project = Project(
                     "YeelightMac searches your local network for Yeelight devices and controls them directly, without going through the cloud.",
                 "NSBonjourServices": ["_yeelight._tcp"]
             ]),
-            sources: ["Sources/YeelightMac/**"],
+            sources: ["Sources/YeelightMac/**", "Sources/Shared/**"],
             resources: ["Sources/YeelightMac/Resources/**"],
+            entitlements: .file(path: "YeelightMac.entitlements"),
             dependencies: [
                 .target(name: "YeelightWidgetExtension")
             ],
-            settings: .settings(base: [
-                "CODE_SIGN_IDENTITY": "-",
-                "CODE_SIGNING_REQUIRED": "NO"
-            ])
+            settings: .settings(base: signing)
         ),
         .target(
             name: "YeelightWidgetExtension",
@@ -40,11 +64,9 @@ let project = Project(
                     "NSExtensionPointIdentifier": "com.apple.widgetkit-extension"
                 ]
             ]),
-            sources: ["Sources/YeelightWidget/**"],
-            settings: .settings(base: [
-                "CODE_SIGN_IDENTITY": "-",
-                "CODE_SIGNING_REQUIRED": "NO"
-            ])
+            sources: ["Sources/YeelightWidget/**", "Sources/Shared/**"],
+            entitlements: .file(path: "YeelightWidget.entitlements"),
+            settings: .settings(base: signing)
         ),
         .target(
             name: "YeelightMacTests",
@@ -56,10 +78,7 @@ let project = Project(
             dependencies: [
                 .target(name: "YeelightMac")
             ],
-            settings: .settings(base: [
-                "CODE_SIGN_IDENTITY": "-",
-                "CODE_SIGNING_REQUIRED": "NO"
-            ])
+            settings: .settings(base: signing)
         )
     ]
 )
