@@ -61,6 +61,13 @@ final class YeelightClient: ObservableObject, @unchecked Sendable {
     init(device: YeelightDevice) {
         self.device = device
     }
+
+    deinit {
+        // Without this an in-flight effect keeps looping forever after the user
+        // switches devices, because AppViewModel simply replaces the client.
+        animationTask?.cancel()
+        connection?.cancel()
+    }
     
     func connect() {
         guard status != .connected && status != .connecting else { return }
@@ -93,6 +100,7 @@ final class YeelightClient: ObservableObject, @unchecked Sendable {
     }
     
     func disconnect() {
+        stopAnimation()
         connection?.cancel()
         connection = nil
         status = .disconnected
@@ -363,43 +371,55 @@ final class YeelightClient: ObservableObject, @unchecked Sendable {
         }
     }
 
+    // Every direct control cancels a running effect first: otherwise Police or
+    // Rainbow keeps writing colours and immediately overrides the user. The
+    // effect loops call sendCommand directly, so they never cancel themselves.
+
     func setPower(_ on: Bool) {
+        stopAnimation()
         state.power = on  // Update immediately for UI
         executeCommand("set_power", params: [on ? "on" : "off", "smooth", 500])
     }
 
     func setBrightness(_ val: Int) {
+        stopAnimation()
         state.brightness = val
         executeCommand("set_bright", params: [val, "smooth", 500])
     }
 
     func setCt(_ val: Int) {
+        stopAnimation()
         state.ct = val
         executeCommand("set_ct_abx", params: [val, "smooth", 500])
     }
 
     func setRgb(_ val: Int) {
+        stopAnimation()
         state.rgb = val
         executeCommand("set_rgb", params: [val, "smooth", 500])
     }
 
     // Background
     func setBgPower(_ on: Bool) {
+        stopAnimation()
         state.bgPower = on  // Update immediately for UI
         executeCommand("bg_set_power", params: [on ? "on" : "off", "smooth", 500])
     }
 
     func setBgBrightness(_ val: Int) {
+        stopAnimation()
         state.bgBrightness = val
         executeCommand("bg_set_bright", params: [val, "smooth", 500])
     }
 
     func setBgCt(_ val: Int) {
+        stopAnimation()
         state.bgCt = val
         executeCommand("bg_set_ct_abx", params: [val, "smooth", 500])
     }
 
     func setBgRgb(_ val: Int) {
+        stopAnimation()
         state.bgRgb = val
         executeCommand("bg_set_rgb", params: [val, "smooth", 500])
     }
