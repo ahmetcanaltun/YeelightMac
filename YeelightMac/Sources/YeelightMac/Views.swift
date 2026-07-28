@@ -558,6 +558,19 @@ struct StatusDot: View {
     }
 }
 
+/// Diameter of the draggable thumb shared by the colour sliders. The track is
+/// inset by this amount so the thumb stays fully inside the slider bounds.
+private let sliderThumbSize: CGFloat = 22
+
+/// Maps a drag location to a 0...1 value, compensating for the thumb radius so
+/// the thumb centre sits exactly under the pointer instead of lagging behind it.
+/// Internal rather than private so the mapping can be unit tested.
+func sliderValue(at x: CGFloat, width: CGFloat) -> Double {
+    let travel = width - sliderThumbSize
+    guard travel > 0 else { return 0 }
+    return min(1, max(0, (x - sliderThumbSize / 2) / travel))
+}
+
 struct HueSlider: View {
     @Binding var hue: Double
     let onChanged: () -> Void
@@ -582,23 +595,18 @@ struct HueSlider: View {
                     .fill(Color(hue: hue, saturation: 1, brightness: 1))
                     .overlay(Circle().strokeBorder(Color.white, lineWidth: 2))
                     .shadow(color: .black.opacity(0.3), radius: 2, x: 0, y: 1)
-                    .frame(width: 22, height: 22)
-                    .offset(x: hue * (geometry.size.width - 22))
+                    .frame(width: sliderThumbSize, height: sliderThumbSize)
+                    .offset(x: hue * (geometry.size.width - sliderThumbSize))
             }
             .contentShape(Rectangle())
+            // minimumDistance 0 means this also fires for a plain tap, so no
+            // additional TapGesture is needed (that would send the command twice).
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
-                        let newHue = max(0, min(1, value.location.x / geometry.size.width))
-                        hue = newHue
+                        hue = sliderValue(at: value.location.x, width: geometry.size.width)
                     }
                     .onEnded { _ in
-                        onChanged()
-                    }
-            )
-            .simultaneousGesture(
-                TapGesture()
-                    .onEnded {
                         onChanged()
                     }
             )
@@ -632,23 +640,16 @@ struct SaturationSlider: View {
                     .fill(Color(hue: hue, saturation: saturation, brightness: 1))
                     .overlay(Circle().strokeBorder(Color.white, lineWidth: 2))
                     .shadow(color: .black.opacity(0.3), radius: 2, x: 0, y: 1)
-                    .frame(width: 22, height: 22)
-                    .offset(x: saturation * (geometry.size.width - 22))
+                    .frame(width: sliderThumbSize, height: sliderThumbSize)
+                    .offset(x: saturation * (geometry.size.width - sliderThumbSize))
             }
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
-                        let newSat = max(0, min(1, value.location.x / geometry.size.width))
-                        saturation = newSat
+                        saturation = sliderValue(at: value.location.x, width: geometry.size.width)
                     }
                     .onEnded { _ in
-                        onChanged()
-                    }
-            )
-            .simultaneousGesture(
-                TapGesture()
-                    .onEnded {
                         onChanged()
                     }
             )
