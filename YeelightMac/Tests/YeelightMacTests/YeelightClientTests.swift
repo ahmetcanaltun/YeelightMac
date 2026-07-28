@@ -109,6 +109,85 @@ final class YeelightClientTests: XCTestCase {
     }
 }
 
+// MARK: - Colour Conversion
+
+final class ColorConversionTests: XCTestCase {
+
+    func testPrimaryColorsRoundTripExactly() {
+        // Fully saturated primaries sit exactly on the hue wheel boundaries.
+        let cases: [(hue: Double, rgb: Int)] = [
+            (0.0, 0xFF0000),        // red
+            (1.0 / 3.0, 0x00FF00),  // green
+            (2.0 / 3.0, 0x0000FF)   // blue
+        ]
+
+        for c in cases {
+            XCTAssertEqual(ColorConversion.rgb(hue: c.hue, saturation: 1.0), c.rgb,
+                           "hue \(c.hue) should map to \(String(c.rgb, radix: 16))")
+        }
+    }
+
+    func testZeroSaturationIsWhiteRegardlessOfHue() {
+        for hue in stride(from: 0.0, through: 1.0, by: 0.25) {
+            XCTAssertEqual(ColorConversion.rgb(hue: hue, saturation: 0), 0xFFFFFF)
+        }
+    }
+
+    func testHueSaturationRoundTrip() {
+        // Converting to RGB and back must land on the original values within
+        // the precision an 8-bit-per-channel encoding can preserve.
+        for hueStep in 0..<24 {
+            let hue = Double(hueStep) / 24.0
+            for saturation in [0.25, 0.5, 0.75, 1.0] {
+                let packed = ColorConversion.rgb(hue: hue, saturation: saturation)
+                let back = ColorConversion.hueSaturation(fromRGB: packed)
+
+                XCTAssertEqual(back.saturation, saturation, accuracy: 0.01,
+                               "saturation drifted for hue \(hue)")
+                // Hue is meaningless at zero saturation and wraps at 1.0.
+                let delta = min(abs(back.hue - hue), 1 - abs(back.hue - hue))
+                XCTAssertLessThan(delta, 0.01, "hue drifted for hue \(hue) sat \(saturation)")
+            }
+        }
+    }
+
+    func testOutOfRangeInputsAreClamped() {
+        XCTAssertEqual(ColorConversion.rgb(hue: -1, saturation: 2), 0xFF0000)
+        XCTAssertEqual(ColorConversion.rgb(hue: 2, saturation: -1), 0xFFFFFF)
+    }
+
+    func testBlackHasNoSaturation() {
+        let result = ColorConversion.hueSaturation(fromRGB: 0x000000)
+        XCTAssertEqual(result.saturation, 0)
+        XCTAssertEqual(result.hue, 0)
+    }
+}
+
+// MARK: - Slider Mapping
+
+final class SliderValueTests: XCTestCase {
+
+    // The thumb is 22pt wide and travels over `width - 22`, so the pointer has
+    // to be mapped through the same inset or the thumb lags behind the cursor.
+    private let width: CGFloat = 222 // 200pt of travel + thumb
+
+    func testThumbCentreTracksPointer() {
+        XCTAssertEqual(sliderValue(at: 11, width: width), 0.0, accuracy: 0.0001)
+        XCTAssertEqual(sliderValue(at: 111, width: width), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(sliderValue(at: 211, width: width), 1.0, accuracy: 0.0001)
+    }
+
+    func testValueIsClampedToUnitRange() {
+        XCTAssertEqual(sliderValue(at: -50, width: width), 0.0)
+        XCTAssertEqual(sliderValue(at: 9999, width: width), 1.0)
+    }
+
+    func testDegenerateWidthDoesNotDivideByZero() {
+        XCTAssertEqual(sliderValue(at: 5, width: 0), 0.0)
+        XCTAssertEqual(sliderValue(at: 5, width: 22), 0.0)
+    }
+}
+
 // MARK: - Mock Tests (Integration)
 
 final class YeelightClientIntegrationTests: XCTestCase {
