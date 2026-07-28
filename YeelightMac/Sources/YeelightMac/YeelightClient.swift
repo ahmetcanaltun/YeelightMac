@@ -426,58 +426,67 @@ final class YeelightClient: ObservableObject, @unchecked Sendable {
 
     // MARK: - Animation Effects
 
+    /// The spec allows 60 commands per minute on a connection, so an effect may
+    /// not step faster than once a second or the device starts rejecting.
+    private static let effectInterval: UInt64 = 1_000_000_000
+
+    /// Not every device can set a colour on the main light: the Monitor Light Bar
+    /// (model `lamp15`) is colour-temperature only and puts RGB on its background
+    /// light instead. Sending an unsupported method is rejected outright, so the
+    /// effect has to target whatever this device actually advertises.
+    private var colorMethod: String? {
+        if device.support.isEmpty { return "set_rgb" } // unknown device, assume the common case
+        if device.supports("set_rgb") { return "set_rgb" }
+        if device.supports("bg_set_rgb") { return "bg_set_rgb" }
+        return nil
+    }
+
+    /// Whether this device can run the Police/Rainbow effects at all.
+    var supportsColorEffects: Bool { colorMethod != nil }
+
     func stopAnimation() {
         animationTask?.cancel()
         animationTask = nil
     }
 
-    func startPoliceMode() {
+    private func runColorLoop(name: String, colors: [Int], effect: String, duration: Int) {
         stopAnimation()
-        animationTask = Task { @MainActor in
-            let red = 16711680    // 0xFF0000
-            let blue = 255        // 0x0000FF
-            var isRed = true
 
+        guard let method = colorMethod else {
+            log("\(name) unavailable: \(device.displayName) advertises no RGB method", level: .error)
+            DispatchQueue.main.async {
+                self.lastError = "This device does not support colour effects"
+            }
+            return
+        }
+
+        animationTask = Task { @MainActor in
+            var index = 0
             while !Task.isCancelled {
-                let color = isRed ? red : blue
                 do {
-                    _ = try await sendCommand("set_rgb", params: [color, "sudden", 0])
+                    _ = try await sendCommand(method, params: [colors[index], effect, duration])
                 } catch {
                     if !Task.isCancelled {
-                        log("Police mode error: \(error.localizedDescription)", level: .error)
+                        log("\(name) error: \(error.localizedDescription)", level: .error)
                     }
                 }
-                isRed.toggle()
-                try? await Task.sleep(nanoseconds: 300_000_000) // 300ms
+                index = (index + 1) % colors.count
+                try? await Task.sleep(nanoseconds: Self.effectInterval)
             }
         }
     }
 
-    func startRainbowMode() {
-        stopAnimation()
-        animationTask = Task { @MainActor in
-            let colors = [
-                16711680,  // Red     0xFF0000
-                16744448,  // Orange  0xFF8000
-                16776960,  // Yellow  0xFFFF00
-                65280,     // Green   0x00FF00
-                65535,     // Cyan    0x00FFFF
-                255,       // Blue    0x0000FF
-                8388863    // Purple  0x8000FF
-            ]
-            var index = 0
+    func startPoliceMode() {
+        runColorLoop(name: "Police",
+                     colors: [0xFF0000, 0x0000FF],
+                     effect: "sudden",
+                     duration: 0)
+    }
 
-            while !Task.isCancelled {
-                do {
-                    _ = try await sendCommand("set_rgb", params: [colors[index], "smooth", 500])
-                } catch {
-                    if !Task.isCancelled {
-                        log("Rainbow mode error: \(error.localizedDescription)", level: .error)
-                    }
-                }
-                index = (index + 1) % colors.count
-                try? await Task.sleep(nanoseconds: 800_000_000) // 800ms
-            }
-        }
+    func startRainbowMode() {
+        runColorLoop(name: "Rainbow",
+                     colors: [0xFF0000, 0xFF8000, 0xFFFF00, 0x00FF00, 0x00FFFF, 0x0000FF, 0x8000FF],
+                     effect: "smooth",
+                     duration: 500)
     }
 }

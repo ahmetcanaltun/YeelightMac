@@ -203,20 +203,24 @@ struct ConnectedContentView: View {
                 // Main Light
                 mainLightSection
 
-                Divider().opacity(0.3)
-
-                // Background Light
-                bgLightSection
+                // Background Light — only for devices that actually have one.
+                // Manually added devices report no capabilities at all, so an
+                // empty support list is treated as "unknown" and still shown.
+                if hasBackgroundLight {
+                    Divider().opacity(0.3)
+                    bgLightSection
+                }
 
                 Divider().opacity(0.3)
 
                 // Presets
                 presetsSection
 
-                Divider().opacity(0.3)
-
-                // Effects
-                effectsSection
+                // Effects need an RGB-capable endpoint; CT-only devices have none.
+                if client.supportsColorEffects {
+                    Divider().opacity(0.3)
+                    effectsSection
+                }
             }
             .padding(20)
         }
@@ -235,6 +239,10 @@ struct ConnectedContentView: View {
             guard !isUserEditing else { return }
             bgBrightness = Double(newValue)
         }
+    }
+
+    private var hasBackgroundLight: Bool {
+        client.device.support.isEmpty || client.device.supports("bg_set_power")
     }
 
     private func syncState() {
