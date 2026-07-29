@@ -21,9 +21,11 @@ let signing: SettingsDictionary = isSigned
         "CODE_SIGNING_REQUIRED": "NO"
       ]
 
-/// Entitlements only make sense when there is a team to scope them to.
-func entitlements(_ path: String) -> Entitlements? {
-    isSigned ? .file(path: .relativeToRoot("YeelightMac/\(path)")) : nil
+/// Entitlements only make sense when there is a team to scope them to: an
+/// App Group needs a team identifier, and applying the file without one makes
+/// the ad-hoc build fail instead of quietly dropping the widget.
+func entitlements(_ file: String) -> Entitlements? {
+    isSigned ? .file(path: .relativeToRoot(file)) : nil
 }
 
 let project = Project(
@@ -47,7 +49,7 @@ let project = Project(
             ]),
             sources: ["Sources/YeelightMac/**", "Sources/Shared/**"],
             resources: ["Sources/YeelightMac/Resources/**"],
-            entitlements: .file(path: "YeelightMac.entitlements"),
+            entitlements: entitlements("YeelightMac.entitlements"),
             dependencies: [
                 .target(name: "YeelightWidgetExtension")
             ],
@@ -65,7 +67,7 @@ let project = Project(
                 ]
             ]),
             sources: ["Sources/YeelightWidget/**", "Sources/Shared/**"],
-            entitlements: .file(path: "YeelightWidget.entitlements"),
+            entitlements: entitlements("YeelightWidget.entitlements"),
             settings: .settings(base: signing)
         ),
         .target(
