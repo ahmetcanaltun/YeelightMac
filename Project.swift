@@ -30,6 +30,9 @@ func entitlements(_ file: String) -> Entitlements? {
 
 let project = Project(
     name: "YeelightMac",
+    // Local path while the package and the app move together; switched to the
+    // remote URL and a version once the API settles.
+    packages: [.package(path: "../YeelightKit")],
     targets: [
         .target(
             name: "YeelightMac",
@@ -51,6 +54,7 @@ let project = Project(
             resources: ["Sources/YeelightMac/Resources/**"],
             entitlements: entitlements("YeelightMac.entitlements"),
             dependencies: [
+                .package(product: "YeelightKit"),
                 .target(name: "YeelightWidgetExtension")
             ],
             settings: .settings(base: signing)
@@ -78,7 +82,8 @@ let project = Project(
             deploymentTargets: .macOS("14.0"),
             sources: ["Tests/YeelightMacTests/**"],
             dependencies: [
-                .target(name: "YeelightMac")
+                .target(name: "YeelightMac"),
+                .package(product: "YeelightKit")
             ],
             settings: .settings(base: signing)
         )

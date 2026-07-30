@@ -4,6 +4,7 @@
 //
 
 import SwiftUI
+import YeelightKit
 
 struct PopoverView: View {
     @EnvironmentObject var vm: AppViewModel
@@ -20,12 +21,12 @@ struct PopoverView: View {
             Divider()
 
             // Content
-            if let client = vm.client {
-                ConnectedContentView(client: client,
+            if let controller = vm.controller {
+                ConnectedContentView(controller: controller,
                                     brightness: $brightness,
                                     colorTemp: $colorTemp,
                                     bgBrightness: $bgBrightness)
-                    .id(client.device.id) // Force view recreation when device changes
+                    .id(controller.device.id) // Force view recreation when device changes
             } else {
                 searchingView
             }
@@ -42,8 +43,8 @@ struct PopoverView: View {
     private var headerView: some View {
         HStack {
             Menu {
-                ForEach(vm.discovery.discoveredDevices) { dev in
-                    Button(action: { vm.selectDevice(dev) }) {
+                ForEach(vm.devices) { dev in
+                    Button(action: { vm.select(dev) }) {
                         if vm.selectedDevice?.id == dev.id {
                             Label(dev.displayName, systemImage: "checkmark")
                         } else {
@@ -73,9 +74,9 @@ struct PopoverView: View {
 
             Spacer()
 
-            if let client = vm.client {
-                StatusDot(status: client.status)
-                    .accessibilityLabel("Connection status: \(client.status.localizedDescription)")
+            if let controller = vm.controller {
+                StatusDot(status: controller.status)
+                    .accessibilityLabel("Connection status: \(controller.status.localizedDescription)")
             }
         }
         .padding(.horizontal, 16)
@@ -113,7 +114,7 @@ struct PopoverView: View {
 
             Spacer()
 
-            Button(action: { vm.client?.refreshState() }) {
+            Button(action: { vm.controller?.refreshState() }) {
                 Image(systemName: "arrow.clockwise")
             }
             .buttonStyle(.plain)
@@ -147,7 +148,7 @@ struct PopoverView: View {
 // MARK: - Connected Content View (Observes Client)
 
 struct ConnectedContentView: View {
-    @ObservedObject var client: YeelightClient
+    @ObservedObject var controller: LightController
     @Binding var brightness: Double
     @Binding var colorTemp: Double
     @Binding var bgBrightness: Double
@@ -157,8 +158,8 @@ struct ConnectedContentView: View {
     @State private var showColorPicker = false
 
     var body: some View {
-        if client.status == .connected {
-            if client.stateLoaded {
+        if controller.status == .connected {
+            if controller.stateLoaded {
                 connectedContent
             } else {
                 loadingContent
@@ -190,7 +191,7 @@ struct ConnectedContentView: View {
                 // Background Light — only for devices that actually have one.
                 // Manually added devices report no capabilities at all, so an
                 // empty support list is treated as "unknown" and still shown.
-                if hasBackgroundLight {
+                if controller.hasBackgroundLight {
                     Divider().opacity(0.3)
                     bgLightSection
                 }
@@ -201,7 +202,7 @@ struct ConnectedContentView: View {
                 presetsSection
 
                 // Effects need an RGB-capable endpoint; CT-only devices have none.
-                if client.supportsColorEffects {
+                if controller.supportsColorEffects {
                     Divider().opacity(0.3)
                     effectsSection
                 }
@@ -211,29 +212,25 @@ struct ConnectedContentView: View {
         .onAppear {
             syncState()
         }
-        .onChange(of: client.state.brightness) { _, newValue in
+        .onChange(of: controller.state.brightness) { _, newValue in
             guard !isUserEditing else { return }
             brightness = Double(newValue)
         }
-        .onChange(of: client.state.ct) { _, newValue in
+        .onChange(of: controller.state.colorTemperature) { _, newValue in
             guard !isUserEditing else { return }
             colorTemp = Double(newValue)
         }
-        .onChange(of: client.state.bgBrightness) { _, newValue in
+        .onChange(of: controller.state.backgroundBrightness) { _, newValue in
             guard !isUserEditing else { return }
             bgBrightness = Double(newValue)
         }
     }
 
-    private var hasBackgroundLight: Bool {
-        client.device.support.isEmpty || client.device.supports("bg_set_power")
-    }
-
     private func syncState() {
-        brightness = Double(client.state.brightness)
-        colorTemp = Double(max(1700, client.state.ct))
-        bgBrightness = Double(client.state.bgBrightness)
-        if let rgb = client.state.bgRgb {
+        brightness = Double(controller.state.brightness)
+        colorTemp = Double(max(1700, controller.state.colorTemperature))
+        bgBrightness = Double(controller.state.backgroundBrightness)
+        if let rgb = controller.state.backgroundRGB {
             let hs = ColorConversion.hueSaturation(fromRGB: rgb)
             hue = hs.hue
             saturation = hs.saturation
@@ -243,8 +240,8 @@ struct ConnectedContentView: View {
     private var mainLightSection: some View {
         VStack(spacing: 16) {
             SectionHeader(title: "Display Light", isOn: Binding(
-                get: { client.state.power },
-                set: { client.setPower($0) }
+                get: { controller.state.isOn },
+                set: { controller.setPower($0) }
             ))
 
             VStack(spacing: 20) {
@@ -254,7 +251,7 @@ struct ConnectedContentView: View {
                         .accessibilityHidden(true)
                     Slider(value: $brightness, in: 1...100, onEditingChanged: { editing in
                         isUserEditing = editing
-                        if !editing { client.setBrightness(Int(brightness)) }
+                        if !editing { controller.setBrightness(Int(brightness)) }
                     })
                     .accessibilityLabel("Brightness")
                     .accessibilityValue("\(Int(brightness))%")
@@ -268,7 +265,7 @@ struct ConnectedContentView: View {
                         Text("2700K").font(.caption).foregroundColor(.secondary)
                         Slider(value: $colorTemp, in: 1700...6500, onEditingChanged: { editing in
                             isUserEditing = editing
-                            if !editing { client.setCt(Int(colorTemp)) }
+                            if !editing { controller.setColorTemperature(Int(colorTemp)) }
                         })
                         .accessibilityLabel("Color temperature")
                         .accessibilityValue("\(Int(colorTemp)) Kelvin")
@@ -277,15 +274,15 @@ struct ConnectedContentView: View {
 
                     HStack(spacing: 8) {
                         PillButton(label: "Warm", isSelected: Int(colorTemp) == 2700) {
-                            colorTemp = 2700; client.setCt(2700)
+                            colorTemp = 2700; controller.setColorTemperature(2700)
                         }
                         .accessibilityHint("Set color temperature to 2700K")
                         PillButton(label: "Neutral", isSelected: Int(colorTemp) == 4000) {
-                            colorTemp = 4000; client.setCt(4000)
+                            colorTemp = 4000; controller.setColorTemperature(4000)
                         }
                         .accessibilityHint("Set color temperature to 4000K")
                         PillButton(label: "Cool", isSelected: Int(colorTemp) == 6500) {
-                            colorTemp = 6500; client.setCt(6500)
+                            colorTemp = 6500; controller.setColorTemperature(6500)
                         }
                         .accessibilityHint("Set color temperature to 6500K")
                     }
@@ -298,8 +295,8 @@ struct ConnectedContentView: View {
     private var bgLightSection: some View {
         VStack(spacing: 16) {
             SectionHeader(title: "Ambilight", isOn: Binding(
-                get: { client.state.bgPower },
-                set: { client.setBgPower($0) }
+                get: { controller.state.backgroundIsOn },
+                set: { controller.setBackgroundPower($0) }
             ))
 
             HStack(spacing: 12) {
@@ -309,7 +306,7 @@ struct ConnectedContentView: View {
                     .accessibilityHidden(true)
                 Slider(value: $bgBrightness, in: 1...100, onEditingChanged: { editing in
                     isUserEditing = editing
-                    if !editing { client.setBgBrightness(Int(bgBrightness)) }
+                    if !editing { controller.setBackgroundBrightness(Int(bgBrightness)) }
                 })
                 .accessibilityLabel("Ambilight brightness")
                 .accessibilityValue("\(Int(bgBrightness))%")
@@ -338,7 +335,7 @@ struct ConnectedContentView: View {
                                 .foregroundColor(.secondary)
                             HueSlider(hue: $hue) {
                                 let rgb = ColorConversion.rgb(hue: hue, saturation: saturation)
-                                client.setBgRgb(rgb)
+                                controller.setBackgroundColor(rgb: rgb)
                             }
                             .frame(height: 28)
                         }
@@ -350,7 +347,7 @@ struct ConnectedContentView: View {
                                 .foregroundColor(.secondary)
                             SaturationSlider(hue: hue, saturation: $saturation) {
                                 let rgb = ColorConversion.rgb(hue: hue, saturation: saturation)
-                                client.setBgRgb(rgb)
+                                controller.setBackgroundColor(rgb: rgb)
                             }
                             .frame(height: 28)
                         }
@@ -377,28 +374,28 @@ struct ConnectedContentView: View {
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                 ScenePill(name: "Work", icon: "briefcase") {
-                    client.stopAnimation()
+                    controller.stopEffect()
                     brightness = 100; colorTemp = 5000
-                    client.setPower(true); client.setBrightness(100); client.setCt(5000)
-                    client.setBgPower(false)
+                    controller.setPower(true); controller.setBrightness(100); controller.setColorTemperature(5000)
+                    controller.setBackgroundPower(false)
                 }
                 ScenePill(name: "Reading", icon: "book") {
-                    client.stopAnimation()
+                    controller.stopEffect()
                     brightness = 60; colorTemp = 4000
-                    client.setPower(true); client.setBrightness(60); client.setCt(4000)
-                    client.setBgPower(false)
+                    controller.setPower(true); controller.setBrightness(60); controller.setColorTemperature(4000)
+                    controller.setBackgroundPower(false)
                 }
                 ScenePill(name: "Gaming", icon: "gamecontroller") {
-                    client.stopAnimation()
+                    controller.stopEffect()
                     brightness = 80; colorTemp = 6500; bgBrightness = 100
-                    client.setPower(true); client.setBrightness(80); client.setCt(6500)
-                    client.setBgPower(true); client.setBgBrightness(100); client.setBgRgb(0x800080)
+                    controller.setPower(true); controller.setBrightness(80); controller.setColorTemperature(6500)
+                    controller.setBackgroundPower(true); controller.setBackgroundBrightness(100); controller.setBackgroundColor(rgb: 0x800080)
                 }
                 ScenePill(name: "Cozy", icon: "cup.and.saucer") {
-                    client.stopAnimation()
+                    controller.stopEffect()
                     brightness = 30; colorTemp = 2700; bgBrightness = 30
-                    client.setPower(true); client.setBrightness(30); client.setCt(2700)
-                    client.setBgPower(true); client.setBgBrightness(30); client.setBgRgb(0xFF4500)
+                    controller.setPower(true); controller.setBrightness(30); controller.setColorTemperature(2700)
+                    controller.setBackgroundPower(true); controller.setBackgroundBrightness(30); controller.setBackgroundColor(rgb: 0xFF4500)
                 }
             }
         }
@@ -412,15 +409,15 @@ struct ConnectedContentView: View {
 
             HStack(spacing: 12) {
                 ScenePill(name: "Police", icon: "light.beacon.max") {
-                    client.setPower(true)
-                    client.startPoliceMode()
+                    controller.setPower(true)
+                    controller.startEffect(.police)
                 }
                 ScenePill(name: "Rainbow", icon: "rainbow") {
-                    client.setPower(true)
-                    client.startRainbowMode()
+                    controller.setPower(true)
+                    controller.startEffect(.rainbow)
                 }
                 ScenePill(name: "Stop", icon: "stop.circle") {
-                    client.stopAnimation()
+                    controller.stopEffect()
                 }
             }
         }
@@ -428,16 +425,16 @@ struct ConnectedContentView: View {
 
     private var connectingContent: some View {
         VStack(spacing: 20) {
-            if client.status == .connecting {
+            if controller.status == .connecting {
                 ProgressView().scaleEffect(1.2)
-                Text("Connecting to \(client.device.displayName)...")
+                Text("Connecting to \(controller.device.displayName)...")
                     .font(.callout)
                     .foregroundColor(.secondary)
-            } else if client.status == .error {
+            } else if controller.status == .error {
                 Image(systemName: "exclamationmark.triangle")
                     .font(.system(size: 32))
                     .foregroundColor(.orange)
-                Text(client.lastError ?? "Connection failed")
+                Text(controller.lastError ?? "Connection failed")
                     .font(.callout)
                     .foregroundColor(.secondary)
             } else {
@@ -448,7 +445,7 @@ struct ConnectedContentView: View {
             }
 
             Button("Retry") {
-                client.connect()
+                controller.connect()
             }
             .buttonStyle(.bordered)
         }
@@ -633,11 +630,11 @@ struct SettingsView: View {
         TabView {
             VStack(spacing: 0) {
                 List {
-                    ForEach(vm.discovery.discoveredDevices) { dev in
+                    ForEach(vm.devices) { dev in
                         HStack {
                             VStack(alignment: .leading) {
                                 Text(dev.displayName).font(.headline)
-                                Text(dev.ip).font(.caption).foregroundColor(.secondary)
+                                Text(dev.host).font(.caption).foregroundColor(.secondary)
                             }
                             Spacer()
                             if vm.selectedDevice?.id == dev.id {
@@ -647,12 +644,12 @@ struct SettingsView: View {
                             }
                         }
                         .contentShape(Rectangle())
-                        .onTapGesture { vm.selectDevice(dev) }
-                        .accessibilityLabel("\(dev.displayName), \(dev.ip)")
+                        .onTapGesture { vm.select(dev) }
+                        .accessibilityLabel("\(dev.displayName), \(dev.host)")
                         .accessibilityHint(vm.selectedDevice?.id == dev.id ? "Currently selected" : "Tap to select")
                         .contextMenu {
                             Button(role: .destructive) {
-                                vm.removeDevice(dev)
+                                vm.remove(dev)
                             } label: {
                                 Label("Remove", systemImage: "trash")
                             }
@@ -668,7 +665,7 @@ struct SettingsView: View {
                         .accessibilityLabel("Manual IP address")
                         .accessibilityHint("Enter device IP address manually")
                     Button("Connect") {
-                        vm.connectManual(ip: manualIP)
+                        vm.connectManually(to: manualIP)
                         manualIP = ""
                     }
                     .disabled(manualIP.isEmpty)
@@ -679,7 +676,7 @@ struct SettingsView: View {
             .tabItem { Label("Devices", systemImage: "list.bullet") }
 
             ScrollView {
-                Text(vm.client?.logs.joined(separator: "\n") ?? "No logs")
+                Text(vm.controller?.logs.joined(separator: "\n") ?? "No logs")
                     .font(.system(.caption, design: .monospaced))
                     .padding()
                     .frame(maxWidth: .infinity, alignment: .leading)
