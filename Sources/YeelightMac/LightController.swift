@@ -55,13 +55,19 @@ final class LightController: ObservableObject {
     private let connection: YeelightConnection
     private var stateTask: Task<Void, Never>?
 
+    /// Matches the light to the screen. Owned here because it needs the same
+    /// control connection — music mode's handshake goes over it.
+    let ambient: AmbientSync
+
     /// Set while the user drags a slider, so incoming device state does not
     /// fight the gesture.
     var isUserEditing = false
 
     init(device: YeelightDevice) {
         self.device = device
-        self.connection = YeelightConnection(device: device)
+        let connection = YeelightConnection(device: device)
+        self.connection = connection
+        self.ambient = AmbientSync(device: device, connection: connection)
     }
 
     deinit {
@@ -101,6 +107,9 @@ final class LightController: ObservableObject {
     }
 
     func disconnect() {
+        // Before closing: music mode holds a second socket and leaves the device
+        // not reporting state, and both outlive the connection if not stopped.
+        ambient.stop()
         stateTask?.cancel()
         stateTask = nil
         status = .disconnected

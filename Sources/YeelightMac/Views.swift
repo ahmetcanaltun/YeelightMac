@@ -205,6 +205,9 @@ struct ConnectedContentView: View {
                 if controller.supportsColorEffects {
                     Divider().opacity(0.3)
                     effectsSection
+
+                    Divider().opacity(0.3)
+                    AmbientSection(ambient: controller.ambient)
                 }
             }
             .padding(20)
@@ -455,6 +458,54 @@ struct ConnectedContentView: View {
 }
 
 // MARK: - Components
+
+/// Screen matching. Nested `ObservableObject`, so it takes its own
+/// `@ObservedObject` rather than reaching through the controller.
+struct AmbientSection: View {
+    @ObservedObject var ambient: AmbientSync
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("SCREEN MATCH")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(.secondary)
+
+                Spacer()
+
+                Toggle("", isOn: Binding(
+                    get: { ambient.isRunning },
+                    set: { $0 ? ambient.start() : ambient.stop() }
+                ))
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .labelsHidden()
+                .accessibilityLabel("Match the light to the screen")
+            }
+
+            if let message = statusMessage {
+                Text(message)
+                    .font(.system(size: 11))
+                    .foregroundColor(ambient.lastError == nil ? .secondary : .orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private var statusMessage: LocalizedStringKey? {
+        if ambient.lastError != nil {
+            // The message is the device's or the system's, so it goes through
+            // `LocalizedStringKey(stringLiteral:)` unlocalized rather than
+            // pretending to be a translatable string.
+            return LocalizedStringKey(ambient.lastError ?? "")
+        }
+        switch ambient.mode {
+        case .musicMode: return "Following the screen in real time."
+        case .paced: return "This light has no music mode, so colours fade over two seconds."
+        case nil: return "Matches the light to the average colour of your screen."
+        }
+    }
+}
 
 struct SectionHeader: View {
     let title: LocalizedStringKey
