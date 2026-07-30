@@ -1,6 +1,22 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%lld min": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld dk"
+          }
+        }
+      }
+    },
     "Ambilight": {
       "localizations": {
         "en": {
@@ -413,6 +429,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "EKRAN EŞLEME"
+          }
+        }
+      }
+    },
+    "SLEEP TIMER": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SLEEP TIMER"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UYKU ZAMANLAYICISI"
           }
         }
       }

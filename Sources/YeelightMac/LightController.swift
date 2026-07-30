@@ -214,6 +214,22 @@ final class LightController: ObservableObject {
         }
     }
 
+    /// Turns the light on and has it switch itself off after `minutes`.
+    ///
+    /// The countdown runs on the device, so it survives the app quitting or the
+    /// Mac sleeping — which is the whole point of a sleep timer.
+    func startSleepTimer(minutes: Int, brightness: Int? = nil) {
+        let level = brightness ?? state.brightness
+        state.isOn = true
+        state.brightness = level
+        publishToWidget()
+
+        perform { try await $0.setScene(.autoDelayOff(brightness: level, minutes: minutes)) }
+    }
+
+    /// Whether the device can run a sleep timer for us.
+    var supportsSleepTimer: Bool { device.supports(.setScene) }
+
     private enum Endpoint { case main, background }
 
     /// One scene, or the ordered fallback for devices without `set_scene`.

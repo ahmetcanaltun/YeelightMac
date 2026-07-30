@@ -201,6 +201,11 @@ struct ConnectedContentView: View {
                 // Presets
                 presetsSection
 
+                if controller.supportsSleepTimer {
+                    Divider().opacity(0.3)
+                    sleepTimerSection
+                }
+
                 // Effects need an RGB-capable endpoint; CT-only devices have none.
                 if controller.supportsColorEffects {
                     Divider().opacity(0.3)
@@ -388,6 +393,25 @@ struct ConnectedContentView: View {
                             bgBrightness = Double(scene.brightness)
                         }
                         controller.apply(preset)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The device runs the countdown itself, so these survive quitting the app.
+    private var sleepTimerSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("SLEEP TIMER")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(.secondary)
+
+            HStack(spacing: 12) {
+                ForEach([15, 30, 60], id: \.self) { minutes in
+                    // Interpolating into a LocalizedStringKey keys on "%lld min",
+                    // which stays translatable.
+                    ScenePill(name: "\(minutes) min", icon: "moon.zzz") {
+                        controller.startSleepTimer(minutes: minutes)
                     }
                 }
             }
