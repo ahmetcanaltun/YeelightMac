@@ -173,6 +173,95 @@ final class LightController: ObservableObject {
         perform { try await $0.setBackgroundColor(rgb: rgb) }
     }
 
+    // MARK: - Presets
+
+    /// Applies a preset with as few commands as the device allows.
+    ///
+    /// The whole point is ordering. `set_bright` and `set_ct_abx` are refused
+    /// while the light is off, and the individual command methods each start
+    /// their own task, so sending power and brightness together is a race the
+    /// brightness regularly loses. `set_scene` carries both in one request, and
+    /// devices that do not advertise it get the same commands sequenced
+    /// explicitly instead of fired in parallel.
+    func apply(_ preset: Preset) {
+        stopEffect()
+
+        state.isOn = true
+        state.brightness = preset.main.brightness
+        if let kelvin = preset.main.colorTemperature { state.colorTemperature = kelvin }
+
+        switch preset.background {
+        case .off:
+            state.backgroundIsOn = false
+        case .scene(let scene):
+            state.backgroundIsOn = true
+            state.backgroundBrightness = scene.brightness
+            if case .color(let rgb, _) = scene { state.backgroundRGB = rgb }
+        }
+        publishToWidget()
+
+        let device = self.device
+        perform { connection in
+            try await Self.apply(preset.main, to: .main, on: connection, device: device)
+
+            guard device.hasBackgroundLight else { return }
+            switch preset.background {
+            case .off:
+                try await connection.setBackgroundPower(false)
+            case .scene(let scene):
+                try await Self.apply(scene, to: .background, on: connection, device: device)
+            }
+        }
+    }
+
+    private enum Endpoint { case main, background }
+
+    /// One scene, or the ordered fallback for devices without `set_scene`.
+    private static func apply(
+        _ scene: LightScene,
+        to endpoint: Endpoint,
+        on connection: YeelightConnection,
+        device: YeelightDevice
+    ) async throws {
+        let method: YeelightMethod = endpoint == .main ? .setScene : .backgroundSetScene
+        if device.supports(method) {
+            switch endpoint {
+            case .main: try await connection.setScene(scene)
+            case .background: try await connection.setBackgroundScene(scene)
+            }
+            return
+        }
+
+        // No `set_scene` here. Power on first and *wait* for it, so the
+        // adjustments that follow reach a light that is already on.
+        switch endpoint {
+        case .main: try await connection.setPower(true)
+        case .background: try await connection.setBackgroundPower(true)
+        }
+
+        switch scene {
+        case .colorTemperature(let kelvin, let brightness):
+            if endpoint == .main {
+                try await connection.setColorTemperature(kelvin)
+                try await connection.setBrightness(brightness)
+            } else {
+                try await connection.setBackgroundBrightness(brightness)
+            }
+        case .color(let rgb, let brightness):
+            if endpoint == .main {
+                try await connection.setColor(rgb: rgb)
+                try await connection.setBrightness(brightness)
+            } else {
+                try await connection.setBackgroundColor(rgb: rgb)
+                try await connection.setBackgroundBrightness(brightness)
+            }
+        case .hsv, .autoDelayOff:
+            // Nothing in the shipped presets uses these, and faking them with
+            // separate commands would be guesswork.
+            throw YeelightError.unsupportedMethod(method)
+        }
+    }
+
     // MARK: - Effects
 
     /// Effects are handed to the device as a colour flow rather than stepped

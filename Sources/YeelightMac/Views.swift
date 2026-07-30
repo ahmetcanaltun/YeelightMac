@@ -376,29 +376,19 @@ struct ConnectedContentView: View {
                 .foregroundColor(.secondary)
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                ScenePill(name: "Work", icon: "briefcase") {
-                    controller.stopEffect()
-                    brightness = 100; colorTemp = 5000
-                    controller.setPower(true); controller.setBrightness(100); controller.setColorTemperature(5000)
-                    controller.setBackgroundPower(false)
-                }
-                ScenePill(name: "Reading", icon: "book") {
-                    controller.stopEffect()
-                    brightness = 60; colorTemp = 4000
-                    controller.setPower(true); controller.setBrightness(60); controller.setColorTemperature(4000)
-                    controller.setBackgroundPower(false)
-                }
-                ScenePill(name: "Gaming", icon: "gamecontroller") {
-                    controller.stopEffect()
-                    brightness = 80; colorTemp = 6500; bgBrightness = 100
-                    controller.setPower(true); controller.setBrightness(80); controller.setColorTemperature(6500)
-                    controller.setBackgroundPower(true); controller.setBackgroundBrightness(100); controller.setBackgroundColor(rgb: 0x800080)
-                }
-                ScenePill(name: "Cozy", icon: "cup.and.saucer") {
-                    controller.stopEffect()
-                    brightness = 30; colorTemp = 2700; bgBrightness = 30
-                    controller.setPower(true); controller.setBrightness(30); controller.setColorTemperature(2700)
-                    controller.setBackgroundPower(true); controller.setBackgroundBrightness(30); controller.setBackgroundColor(rgb: 0xFF4500)
+                ForEach(Preset.all) { preset in
+                    ScenePill(name: preset.name, icon: preset.icon) {
+                        // The sliders are driven from the preset's own values so
+                        // they do not snap back while the device catches up.
+                        brightness = Double(preset.main.brightness)
+                        if let kelvin = preset.main.colorTemperature {
+                            colorTemp = Double(kelvin)
+                        }
+                        if case .scene(let scene) = preset.background {
+                            bgBrightness = Double(scene.brightness)
+                        }
+                        controller.apply(preset)
+                    }
                 }
             }
         }
