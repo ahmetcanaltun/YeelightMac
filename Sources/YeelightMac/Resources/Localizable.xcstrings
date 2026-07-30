@@ -209,6 +209,54 @@
         }
       }
     },
+    "Light off": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light off"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Işık kapalı"
+          }
+        }
+      }
+    },
+    "Light offline": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light offline"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Işık çevrimdışı"
+          }
+        }
+      }
+    },
+    "Light on": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light on"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Işık açık"
+          }
+        }
+      }
+    },
     "Loading state...": {
       "localizations": {
         "en": {
@@ -301,6 +349,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yakalanacak bir ekran yok."
+          }
+        }
+      }
+    },
+    "No light connected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No light connected"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bağlı ışık yok"
           }
         }
       }
