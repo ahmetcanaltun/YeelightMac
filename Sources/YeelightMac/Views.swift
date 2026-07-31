@@ -208,10 +208,16 @@ struct AmbientSection: View {
             return LocalizedStringKey(ambient.lastError ?? "")
         }
         switch ambient.mode {
-        case .segmented(let zones): return "Matching \(zones) sections of the light to the screen."
-        case .musicMode: return "Following the screen in real time."
-        case .paced: return "This light has no music mode, so colours fade over two seconds."
-        case nil: return "Matches the light to the average colour of your screen."
+        case .segmented(let zones, true):
+            return "Matching \(zones) sections of the light to the screen, in real time."
+        case .segmented(let zones, false):
+            return "Matching \(zones) sections of the light, about once a second."
+        case .streaming:
+            return "Following the screen in real time."
+        case .paced:
+            return "This light has no fast channel, so colours fade over two seconds."
+        case nil:
+            return "Matches the light to the average colour of your screen."
         }
     }
 }

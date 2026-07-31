@@ -25,13 +25,14 @@ private let logger = Logger(subsystem: "com.ahmetaltun.yeelightmac", category: "
 final class AmbientSync: ObservableObject {
 
     enum Mode: Equatable {
-        /// Quota-free, driven at the sampling rate.
-        case musicMode
-        /// Quota-limited; the device tweens between the colours we send.
-        case paced
         /// The light's sections are driven independently, so the left of the
-        /// screen reaches the left of the light.
-        case segmented(zones: Int)
+        /// screen reaches the left of the light. `fast` is false when the
+        /// updates have to go over the quota-limited connection.
+        case segmented(zones: Int, fast: Bool)
+        /// One colour, on a quota-free channel, at the sampling rate.
+        case streaming
+        /// One colour, quota-limited; the device tweens between what we send.
+        case paced
     }
 
     @Published private(set) var isRunning = false
@@ -43,6 +44,16 @@ final class AmbientSync: ObservableObject {
     private static let musicInterval = Duration.milliseconds(60)
     private static let pacedInterval = Duration.seconds(2)
 
+    /// Cadence for segment updates while they still travel over the ordinary
+    /// connection.
+    ///
+    /// Segments are not a quota-free channel — that is music mode, and the
+    /// devices with segments are exactly the ones without it. At 60 commands a
+    /// minute this leaves headroom for the state reads that share the
+    /// connection. Sending at the music-mode rate here is 16 times the quota and
+    /// the device starts rejecting within seconds.
+    private static let segmentInterval = Duration.milliseconds(1200)
+
     /// How much of the screen, from the top, feeds the light. These lights clamp
     /// to the top of a monitor and wash the wall behind its upper edge, so the
     /// dock and the bottom of a wallpaper are not what they should be showing.
@@ -53,6 +64,7 @@ final class AmbientSync: ObservableObject {
     private let sampler = ScreenSampler()
     private var task: Task<Void, Never>?
     private var session: YeelightMusicSession?
+    private var udpSession: YeelightUDPSession?
 
     init(device: YeelightDevice, connection: YeelightConnection) {
         self.device = device
@@ -84,6 +96,10 @@ final class AmbientSync: ObservableObject {
             self.session = nil
             Task { await session.stopAndNotifyDevice() }
         }
+        if let udpSession {
+            self.udpSession = nil
+            Task { await udpSession.stop() }
+        }
     }
 
     func toggle() { isRunning ? stop() : start() }
@@ -96,19 +112,32 @@ final class AmbientSync: ObservableObject {
             // a sync that starts against a dark light would silently do nothing.
             try await powerOnColorEndpoint()
 
-            // Segments win over music mode when both exist: matching *where* the
-            // colour is on screen is a bigger difference than matching it sooner.
+            // Segments win over one colour: matching *where* the colour is on
+            // screen is a bigger difference than matching it sooner.
             let zones = await connection.segmentCount
-            let session = zones == nil ? try await startMusicSessionIfSupported() : nil
+
+            // Two quota-free channels exist and no device has both. The lights
+            // with segments are precisely the ones without music mode, which is
+            // why the UDP session matters here — without it, segment updates
+            // crawl along at the 60-per-minute limit.
+            let udp = await startUDPSessionIfSupported()
+            self.udpSession = udp
+            let session = udp == nil ? try await startMusicSessionIfSupported() : nil
             self.session = session
 
+            let quotaFree = udp != nil || session != nil
             if let zones {
-                mode = .segmented(zones: zones)
+                mode = .segmented(zones: zones, fast: udp != nil)
             } else {
-                mode = session == nil ? .paced : .musicMode
+                mode = quotaFree ? .streaming : .paced
             }
 
-            let interval = (session == nil && zones == nil) ? Self.pacedInterval : Self.musicInterval
+            let interval: Duration
+            if zones != nil {
+                interval = udp == nil ? Self.segmentInterval : Self.musicInterval
+            } else {
+                interval = quotaFree ? Self.musicInterval : Self.pacedInterval
+            }
             let colors = try await sampler.start(interval: interval,
                                                  zones: zones ?? 0,
                                                  topFraction: Self.sampledTopFraction)
@@ -116,7 +145,13 @@ final class AmbientSync: ObservableObject {
             for await color in colors {
                 guard !Task.isCancelled else { break }
                 if zones != nil, !color.zones.isEmpty {
-                    try await connection.setSegmentColors(color.zones)
+                    if let udp {
+                        try await udp.setSegmentColors(color.zones)
+                    } else {
+                        try await connection.setSegmentColors(color.zones)
+                    }
+                } else if let udp {
+                    try await udp.setColor(rgb: color.rgb)
                 } else if let session {
                     try await session.setColor(rgb: color.rgb)
                 } else {
@@ -138,6 +173,23 @@ final class AmbientSync: ObservableObject {
     ///
     /// A device that advertises music mode but never dials back is not fatal —
     /// falling back is better than refusing to sync at all.
+    /// Opens the UDP channel, or returns nil when this device has none.
+    ///
+    /// Failing to open it is never fatal: everything still works over the
+    /// ordinary connection, only slower. The channel is undocumented, so
+    /// treating a refusal as an error would be a poor trade.
+    private func startUDPSessionIfSupported() async -> YeelightUDPSession? {
+        guard let session = YeelightUDPSession(device: device) else { return nil }
+        do {
+            try await session.start()
+            logger.debug("UDP session active; streaming without a command quota")
+            return session
+        } catch {
+            logger.warning("UDP session unavailable (\(error.localizedDescription, privacy: .public)); falling back")
+            return nil
+        }
+    }
+
     private func startMusicSessionIfSupported() async throws -> YeelightMusicSession? {
         guard device.supports(.setMusic) else { return nil }
 
