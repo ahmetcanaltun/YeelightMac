@@ -41,7 +41,9 @@ let project = Project(
             bundleId: "com.ahmetaltun.yeelightmac",
             deploymentTargets: .macOS("14.0"),
             infoPlist: .extendingDefault(with: [
-                "LSUIElement": true,
+                // Not an LSUIElement any more: the app has a real desktop window,
+                // so it belongs in the Dock and in Cmd-Tab. The menu bar item
+                // stays alongside it.
                 "NSAppTransportSecurity": ["NSAllowsArbitraryLoads": true],
                 // Yeelight discovery is SSDP multicast to 239.255.255.250:1982 and
                 // control is a direct TCP connection, so macOS asks the user for

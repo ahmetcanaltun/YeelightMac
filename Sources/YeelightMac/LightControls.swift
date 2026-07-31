@@ -1,0 +1,301 @@
+//
+//  LightControls.swift
+//  YeelightMac
+//
+
+import SwiftUI
+import YeelightKit
+
+/// Every control for one device, in a fixed order, filtered two ways.
+///
+/// Shared by the popover and the main window so the two cannot drift apart. It
+/// takes its own `@ObservedObject` rather than reading the controller through
+/// the app view model: `LightController` is a nested `ObservableObject`, and a
+/// view that only observes `AppViewModel` never hears about the light changing.
+///
+/// Sections are filtered by what the user wants (`sections`) *and* by what the
+/// device can actually do. Capability wins — hiding a control the device would
+/// reject is more useful than showing one that silently fails.
+struct LightControls: View {
+
+    @ObservedObject var controller: LightController
+
+    /// Which sections the caller wants. The window passes everything.
+    var sections: Set<ControlSection> = Set(ControlSection.allCases)
+
+    @State private var brightness: Double = 50
+    @State private var colorTemp: Double = 4000
+    @State private var bgBrightness: Double = 50
+    @State private var hue: Double = 0
+    @State private var saturation: Double = 1
+    @State private var isUserEditing = false
+    @State private var showColorPicker = false
+
+    var body: some View {
+        VStack(spacing: 24) {
+            ForEach(visibleSections) { section in
+                if section != visibleSections.first {
+                    Divider().opacity(0.3)
+                }
+                view(for: section)
+            }
+        }
+        .onAppear(perform: syncFromDevice)
+        .onChange(of: controller.state.brightness) { _, new in
+            guard !isUserEditing else { return }
+            brightness = Double(new)
+        }
+        .onChange(of: controller.state.colorTemperature) { _, new in
+            guard !isUserEditing else { return }
+            colorTemp = Double(new)
+        }
+        .onChange(of: controller.state.backgroundBrightness) { _, new in
+            guard !isUserEditing else { return }
+            bgBrightness = Double(new)
+        }
+        .onChange(of: controller.state.backgroundRGB) { _, new in
+            guard !isUserEditing, let new else { return }
+            let hs = ColorConversion.hueSaturation(fromRGB: new)
+            hue = hs.hue
+            saturation = hs.saturation
+        }
+    }
+
+    /// Requested sections, minus the ones this device has no hardware for.
+    private var visibleSections: [ControlSection] {
+        ControlSection.allCases.filter { section in
+            guard sections.contains(section) else { return false }
+            switch section {
+            case .mainLight, .presets:
+                return true
+            case .ambilight:
+                return controller.hasBackgroundLight
+            case .sleepTimer:
+                return controller.supportsSleepTimer
+            case .effects, .screenMatch:
+                return controller.supportsColorEffects
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func view(for section: ControlSection) -> some View {
+        switch section {
+        case .mainLight: mainLightSection
+        case .ambilight: ambilightSection
+        case .presets: presetsSection
+        case .sleepTimer: sleepTimerSection
+        case .effects: effectsSection
+        case .screenMatch: AmbientSection(ambient: controller.ambient)
+        }
+    }
+
+    private func syncFromDevice() {
+        brightness = Double(controller.state.brightness)
+        colorTemp = Double(max(1700, controller.state.colorTemperature))
+        bgBrightness = Double(controller.state.backgroundBrightness)
+        if let rgb = controller.state.backgroundRGB {
+            let hs = ColorConversion.hueSaturation(fromRGB: rgb)
+            hue = hs.hue
+            saturation = hs.saturation
+        }
+    }
+
+    // MARK: - Sections
+
+    private var mainLightSection: some View {
+        VStack(spacing: 16) {
+            SectionHeader(title: "Display Light", isOn: Binding(
+                get: { controller.state.isOn },
+                set: { controller.setPower($0) }
+            ))
+
+            VStack(spacing: 20) {
+                HStack(spacing: 12) {
+                    Image(systemName: "sun.min")
+                        .foregroundColor(.secondary)
+                        .accessibilityHidden(true)
+                    Slider(value: $brightness, in: 1...100, onEditingChanged: { editing in
+                        isUserEditing = editing
+                        if !editing { controller.setBrightness(Int(brightness)) }
+                    })
+                    .accessibilityLabel("Brightness")
+                    .accessibilityValue("\(Int(brightness))%")
+                    Image(systemName: "sun.max")
+                        .foregroundColor(.secondary)
+                        .accessibilityHidden(true)
+                }
+
+                VStack(spacing: 12) {
+                    HStack(spacing: 12) {
+                        Text("2700K").font(.caption).foregroundColor(.secondary)
+                        Slider(value: $colorTemp, in: 1700...6500, onEditingChanged: { editing in
+                            isUserEditing = editing
+                            if !editing { controller.setColorTemperature(Int(colorTemp)) }
+                        })
+                        .accessibilityLabel("Color temperature")
+                        .accessibilityValue("\(Int(colorTemp)) Kelvin")
+                        Text("6500K").font(.caption).foregroundColor(.secondary)
+                    }
+
+                    HStack(spacing: 8) {
+                        PillButton(label: "Warm", isSelected: Int(colorTemp) == 2700) {
+                            colorTemp = 2700; controller.setColorTemperature(2700)
+                        }
+                        .accessibilityHint("Set color temperature to 2700K")
+                        PillButton(label: "Neutral", isSelected: Int(colorTemp) == 4000) {
+                            colorTemp = 4000; controller.setColorTemperature(4000)
+                        }
+                        .accessibilityHint("Set color temperature to 4000K")
+                        PillButton(label: "Cool", isSelected: Int(colorTemp) == 6500) {
+                            colorTemp = 6500; controller.setColorTemperature(6500)
+                        }
+                        .accessibilityHint("Set color temperature to 6500K")
+                    }
+                }
+            }
+            .padding(.horizontal, 4)
+        }
+    }
+
+    private var ambilightSection: some View {
+        VStack(spacing: 16) {
+            SectionHeader(title: "Ambilight", isOn: Binding(
+                get: { controller.state.backgroundIsOn },
+                set: { controller.setBackgroundPower($0) }
+            ))
+
+            HStack(spacing: 12) {
+                Image(systemName: "sun.min")
+                    .foregroundColor(.secondary)
+                    .accessibilityHidden(true)
+                Slider(value: $bgBrightness, in: 1...100, onEditingChanged: { editing in
+                    isUserEditing = editing
+                    if !editing { controller.setBackgroundBrightness(Int(bgBrightness)) }
+                })
+                .accessibilityLabel("Ambilight brightness")
+                .accessibilityValue("\(Int(bgBrightness))%")
+                Image(systemName: "sun.max")
+                    .foregroundColor(.secondary)
+                    .accessibilityHidden(true)
+
+                Button(action: { showColorPicker.toggle() }) {
+                    Circle()
+                        .fill(Color(hue: hue, saturation: saturation, brightness: 1))
+                        .frame(width: 24, height: 24)
+                        .overlay(Circle().strokeBorder(Color.primary.opacity(0.3), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Select color")
+                .popover(isPresented: $showColorPicker, arrowEdge: .bottom) {
+                    colorPicker
+                }
+            }
+            .padding(.horizontal, 4)
+        }
+    }
+
+    private var colorPicker: some View {
+        VStack(spacing: 16) {
+            Text("Color").font(.headline)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Hue").font(.caption).foregroundColor(.secondary)
+                HueSlider(hue: $hue) {
+                    controller.setBackgroundColor(
+                        rgb: ColorConversion.rgb(hue: hue, saturation: saturation))
+                }
+                .frame(height: 28)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Saturation").font(.caption).foregroundColor(.secondary)
+                SaturationSlider(hue: hue, saturation: $saturation) {
+                    controller.setBackgroundColor(
+                        rgb: ColorConversion.rgb(hue: hue, saturation: saturation))
+                }
+                .frame(height: 28)
+            }
+
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color(hue: hue, saturation: saturation, brightness: 1))
+                .frame(height: 40)
+                .overlay(RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(Color.primary.opacity(0.2), lineWidth: 1))
+        }
+        .padding()
+        .frame(width: 220)
+    }
+
+    private var presetsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("PRESETS")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(.secondary)
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                ForEach(Preset.all) { preset in
+                    ScenePill(name: preset.name, icon: preset.icon) {
+                        // The sliders take the preset's own values so they do not
+                        // snap back while the device catches up.
+                        brightness = Double(preset.main.brightness)
+                        if let kelvin = preset.main.colorTemperature {
+                            colorTemp = Double(kelvin)
+                        }
+                        if case .scene(let scene) = preset.background {
+                            bgBrightness = Double(scene.brightness)
+                        }
+                        controller.apply(preset)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The device runs the countdown itself, so these survive quitting the app.
+    private var sleepTimerSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("SLEEP TIMER")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(.secondary)
+
+            HStack(spacing: 12) {
+                ForEach([15, 30, 60], id: \.self) { minutes in
+                    // Interpolating into a LocalizedStringKey keys on "%lld min",
+                    // which stays translatable.
+                    ScenePill(name: "\(minutes) min", icon: "moon.zzz") {
+                        controller.startSleepTimer(minutes: minutes)
+                    }
+                }
+            }
+        }
+    }
+
+    private var effectsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("EFFECTS")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(.secondary)
+                Spacer()
+                if controller.isRunningEffect {
+                    Label("Running", systemImage: "waveform")
+                        .font(.system(size: 10))
+                        .foregroundColor(.accentColor)
+                }
+            }
+
+            HStack(spacing: 12) {
+                ScenePill(name: "Police", icon: "light.beacon.max") {
+                    controller.startEffect(.police)
+                }
+                ScenePill(name: "Rainbow", icon: "rainbow") {
+                    controller.startEffect(.rainbow)
+                }
+                ScenePill(name: "Stop", icon: "stop.circle") {
+                    controller.stopEffect()
+                }
+            }
+        }
+    }
+}

@@ -7,10 +7,11 @@
 
 import SwiftUI
 
-/// Identifier for the settings window, shared between the scene declaration
-/// and the views that open it via `openWindow`.
-enum SettingsWindow {
-    static let id = "settings"
+/// Identifier for the main desktop window, shared between the scene declaration
+/// and the views that open it via `openWindow`. Settings are a tab of this
+/// window rather than a window of their own.
+enum MainWindow {
+    static let id = "main"
 }
 
 /// The menu bar icon, which reflects the light rather than sitting on one
@@ -54,24 +55,29 @@ private struct ConnectedMenuBarLabel: View {
 @main
 struct YeelightMacApp: App {
     @StateObject private var appViewModel = AppViewModel()
-    
+    @StateObject private var popoverSettings = PopoverSettings()
+    @StateObject private var router = WindowRouter()
+
     var body: some Scene {
+        // The desktop window is the full surface; the popover is the quick one.
+        Window("YeelightMac", id: MainWindow.id) {
+            MainWindowView()
+                .environmentObject(appViewModel)
+                .environmentObject(popoverSettings)
+                .environmentObject(router)
+        }
+        .commands {
+            CommandGroup(replacing: .newItem) {} // nothing to create
+        }
+
         MenuBarExtra {
             PopoverView()
                 .environmentObject(appViewModel)
-                .frame(width: 360) // Reduced width slightly for popover style
+                .environmentObject(popoverSettings)
+                .environmentObject(router)
         } label: {
             MenuBarLabel(controller: appViewModel.controller)
         }
         .menuBarExtraStyle(.window)
-        
-        Window("Settings", id: SettingsWindow.id) {
-            SettingsView()
-                .environmentObject(appViewModel)
-        }
-        .windowResizability(.contentSize)
-        .commands {
-            CommandGroup(replacing: .newItem) {} // Disable New
-        }
     }
 }
