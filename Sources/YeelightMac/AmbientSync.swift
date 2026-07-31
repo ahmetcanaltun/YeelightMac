@@ -114,7 +114,7 @@ final class AmbientSync: ObservableObject {
 
             // Segments win over one colour: matching *where* the colour is on
             // screen is a bigger difference than matching it sooner.
-            let zones = await connection.segmentCount
+            let zones = ProductFacts.segmentCount(of: device)
 
             // Two quota-free channels exist and no device has both. The lights
             // with segments are precisely the ones without music mode, which is
