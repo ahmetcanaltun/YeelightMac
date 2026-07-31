@@ -29,6 +29,9 @@ final class AmbientSync: ObservableObject {
         case musicMode
         /// Quota-limited; the device tweens between the colours we send.
         case paced
+        /// The light's sections are driven independently, so the left of the
+        /// screen reaches the left of the light.
+        case segmented(zones: Int)
     }
 
     @Published private(set) var isRunning = false
@@ -39,6 +42,11 @@ final class AmbientSync: ObservableObject {
     /// to make between two samples.
     private static let musicInterval = Duration.milliseconds(60)
     private static let pacedInterval = Duration.seconds(2)
+
+    /// How much of the screen, from the top, feeds the light. These lights clamp
+    /// to the top of a monitor and wash the wall behind its upper edge, so the
+    /// dock and the bottom of a wallpaper are not what they should be showing.
+    private static let sampledTopFraction = 0.5
 
     private let device: YeelightDevice
     private let connection: YeelightConnection
@@ -88,16 +96,28 @@ final class AmbientSync: ObservableObject {
             // a sync that starts against a dark light would silently do nothing.
             try await powerOnColorEndpoint()
 
-            let session = try await startMusicSessionIfSupported()
+            // Segments win over music mode when both exist: matching *where* the
+            // colour is on screen is a bigger difference than matching it sooner.
+            let zones = await connection.segmentCount
+            let session = zones == nil ? try await startMusicSessionIfSupported() : nil
             self.session = session
-            mode = session == nil ? .paced : .musicMode
 
-            let interval = session == nil ? Self.pacedInterval : Self.musicInterval
-            let colors = try await sampler.start(interval: interval)
+            if let zones {
+                mode = .segmented(zones: zones)
+            } else {
+                mode = session == nil ? .paced : .musicMode
+            }
+
+            let interval = (session == nil && zones == nil) ? Self.pacedInterval : Self.musicInterval
+            let colors = try await sampler.start(interval: interval,
+                                                 zones: zones ?? 0,
+                                                 topFraction: Self.sampledTopFraction)
 
             for await color in colors {
                 guard !Task.isCancelled else { break }
-                if let session {
+                if zones != nil, !color.zones.isEmpty {
+                    try await connection.setSegmentColors(color.zones)
+                } else if let session {
                     try await session.setColor(rgb: color.rgb)
                 } else {
                     try await connection.setColorOnAvailableEndpoint(

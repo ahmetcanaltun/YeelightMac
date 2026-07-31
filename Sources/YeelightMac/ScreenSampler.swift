@@ -11,11 +11,16 @@ import os.log
 
 private let logger = Logger(subsystem: "com.ahmetaltun.yeelightmac", category: "ScreenSampler")
 
-/// What the screen currently looks like, reduced to one colour a light can show.
+/// What the screen currently looks like, reduced to colours a light can show.
 struct ScreenColor: Equatable, Sendable {
-    /// Packed `0xRRGGBB`, with the screen's luminance already folded in — see
-    /// ``ScreenSampler`` for why brightness is not carried separately.
+    /// Packed `0xRRGGBB` for the whole screen, with the screen's luminance
+    /// already folded in — see ``ScreenSampler`` for why brightness is not
+    /// carried separately.
     var rgb: Int
+
+    /// The same thing per vertical slice, left to right, for lights whose
+    /// backlight is addressable in sections. Empty when zones were not asked for.
+    var zones: [Int] = []
 }
 
 enum ScreenSamplerError: LocalizedError {
@@ -118,15 +123,33 @@ final class ScreenSampler: NSObject, @unchecked Sendable {
     private var continuation: AsyncStream<ScreenColor>.Continuation?
     private let queue = DispatchQueue(label: "com.ahmetaltun.yeelightmac.screen-sampler")
 
-    /// Running average, in linear light. Only touched on `queue`.
+    /// Running averages, in linear light. Only touched on `queue`.
     private var averaged: (r: Double, g: Double, b: Double)?
+    private var averagedZones: [(r: Double, g: Double, b: Double)] = []
+
+    /// How many vertical slices to report. Only touched on `queue`.
+    private var zoneCount = 0
+
+    /// Fraction of the screen, measured from the top, that is averaged.
+    ///
+    /// A monitor light bar sits above the screen and throws its light on the
+    /// wall behind the top edge, so matching the whole screen — including a dock
+    /// and a desktop the bar is nowhere near — reads as wrong. Only touched on
+    /// `queue`.
+    private var topFraction = 1.0
 
     /// Starts capturing and yields a colour per captured frame.
     ///
-    /// - Parameter interval: how often to sample. Callers that cannot send
-    ///   quickly should sample slowly rather than throttle afterwards — a frame
-    ///   that is never used still costs a capture.
-    func start(interval: Duration) async throws -> AsyncStream<ScreenColor> {
+    /// - Parameters:
+    ///   - interval: how often to sample. Callers that cannot send quickly
+    ///     should sample slowly rather than throttle afterwards — a frame that
+    ///     is never used still costs a capture.
+    ///   - zones: how many vertical slices to report alongside the overall
+    ///     colour. Zero for devices that can only show one colour.
+    ///   - topFraction: how much of the screen, from the top, to average. Use
+    ///     less than the whole for a light mounted above the display.
+    func start(interval: Duration, zones: Int = 0,
+               topFraction: Double = 1) async throws -> AsyncStream<ScreenColor> {
         stop()
 
         let content: SCShareableContent
@@ -144,6 +167,11 @@ final class ScreenSampler: NSObject, @unchecked Sendable {
         guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() })
                 ?? content.displays.first else {
             throw ScreenSamplerError.noDisplay
+        }
+
+        queue.async {
+            self.zoneCount = max(0, zones)
+            self.topFraction = min(max(topFraction, 0.05), 1)
         }
 
         let configuration = SCStreamConfiguration()
@@ -192,7 +220,10 @@ final class ScreenSampler: NSObject, @unchecked Sendable {
         guard let stream else { return }
         self.stream = nil
         Task { try? await stream.stopCapture() }
-        queue.async { self.averaged = nil }
+        queue.async {
+            self.averaged = nil
+            self.averagedZones = []
+        }
     }
 
     deinit {
@@ -213,21 +244,30 @@ extension ScreenSampler: SCStreamOutput {
               buffer.isValid,
               isComplete(buffer),
               let pixels = CMSampleBufferGetImageBuffer(buffer),
-              let mean = linearMean(of: pixels) else { return }
+              let frame = linearMeans(of: pixels, zones: zoneCount,
+                                      topFraction: topFraction) else { return }
 
         // Weighting each frame in rather than replacing keeps a scene cut from
         // snapping the whole room to a new colour.
-        let blended: (r: Double, g: Double, b: Double)
-        if let previous = averaged {
-            blended = (previous.r + (mean.r - previous.r) * smoothing,
-                       previous.g + (mean.g - previous.g) * smoothing,
-                       previous.b + (mean.b - previous.b) * smoothing)
-        } else {
-            blended = mean
-        }
+        let blended = blend(frame.overall, into: averaged)
         averaged = blended
 
-        continuation?.yield(ScreenColor(rgb: ScreenColorMath.pack(blended)))
+        if averagedZones.count != frame.zones.count {
+            averagedZones = frame.zones
+        } else {
+            averagedZones = zip(averagedZones, frame.zones).map { blend($1, into: $0) }
+        }
+
+        continuation?.yield(ScreenColor(rgb: ScreenColorMath.pack(blended),
+                                        zones: averagedZones.map(ScreenColorMath.pack)))
+    }
+
+    private func blend(_ new: (r: Double, g: Double, b: Double),
+                       into previous: (r: Double, g: Double, b: Double)?) -> (r: Double, g: Double, b: Double) {
+        guard let previous else { return new }
+        return (previous.r + (new.r - previous.r) * smoothing,
+                previous.g + (new.g - previous.g) * smoothing,
+                previous.b + (new.b - previous.b) * smoothing)
     }
 
     private func isComplete(_ buffer: CMSampleBuffer) -> Bool {
@@ -238,7 +278,13 @@ extension ScreenSampler: SCStreamOutput {
         return status == .complete
     }
 
-    private func linearMean(of pixels: CVPixelBuffer) -> (r: Double, g: Double, b: Double)? {
+    /// Mean colour of the frame, and of each vertical slice, in linear light.
+    ///
+    /// Both come out of one pass: the zones are accumulated as the pixels are
+    /// walked and the overall mean is their sum, so asking for slices costs
+    /// nothing beyond a few adds.
+    private func linearMeans(of pixels: CVPixelBuffer, zones: Int, topFraction: Double)
+    -> (overall: (r: Double, g: Double, b: Double), zones: [(r: Double, g: Double, b: Double)])? {
         CVPixelBufferLockBaseAddress(pixels, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(pixels, .readOnly) }
 
@@ -251,19 +297,38 @@ extension ScreenSampler: SCStreamOutput {
         let bytes = base.assumingMemoryBound(to: UInt8.self)
         let table = ScreenColorMath.linearFromByte
 
-        var red = 0.0, green = 0.0, blue = 0.0
-        for y in 0..<height {
+        let slices = max(1, min(zones, width))
+        var sums = [(r: Double, g: Double, b: Double)](repeating: (0, 0, 0), count: slices)
+        var counts = [Int](repeating: 0, count: slices)
+
+        // Row 0 is the top of the display, so the band nearest the light bar is
+        // simply the first rows.
+        let sampledRows = max(1, Int((Double(height) * topFraction).rounded()))
+
+        for y in 0..<sampledRows {
             let row = bytes + y * stride
             for x in 0..<width {
                 let pixel = row + x * 4          // BGRA
-                blue += table[Int(pixel[0])]
-                green += table[Int(pixel[1])]
-                red += table[Int(pixel[2])]
+                let slice = x * slices / width
+                sums[slice].b += table[Int(pixel[0])]
+                sums[slice].g += table[Int(pixel[1])]
+                sums[slice].r += table[Int(pixel[2])]
+                counts[slice] += 1
             }
         }
 
-        let count = Double(width * height)
-        return (red / count, green / count, blue / count)
+        let total = Double(max(1, width * sampledRows))
+        let overall = (sums.reduce(0) { $0 + $1.r } / total,
+                       sums.reduce(0) { $0 + $1.g } / total,
+                       sums.reduce(0) { $0 + $1.b } / total)
+
+        guard zones > 0 else { return (overall, []) }
+
+        let perZone = (0..<slices).map { index -> (r: Double, g: Double, b: Double) in
+            let n = Double(max(1, counts[index]))
+            return (sums[index].r / n, sums[index].g / n, sums[index].b / n)
+        }
+        return (overall, perZone)
     }
 
 }
