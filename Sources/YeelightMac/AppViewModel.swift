@@ -10,6 +10,22 @@ import os.log
 
 private let logger = Logger(subsystem: "com.ahmetaltun.yeelightmac", category: "AppViewModel")
 
+extension YeelightDevice {
+    /// Whether a rediscovered device differs in any way a view would render.
+    ///
+    /// `YeelightDevice`'s own `==` compares ids only, and `lastSeen` changes on
+    /// every sweep, so neither can answer "is it worth republishing this?".
+    /// Nothing reads `lastSeen` today; when stale-device cleanup arrives it will
+    /// need a home outside the published array.
+    func differsInPresentation(from other: YeelightDevice) -> Bool {
+        name != other.name
+            || model != other.model
+            || firmwareVersion != other.firmwareVersion
+            || port != other.port
+            || support != other.support
+    }
+}
+
 @MainActor
 final class AppViewModel: ObservableObject {
 
@@ -49,27 +65,47 @@ final class AppViewModel: ObservableObject {
         retryTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.scanOnce()
-                // Sweep often while nothing is connected, then keep a slow beat:
-                // devices drift on and off the network either way.
-                let connected = self?.controller?.status == .connected
-                try? await Task.sleep(for: .seconds(connected ? 60 : 5))
+                try? await Task.sleep(for: .seconds(self?.sweepInterval ?? 60))
             }
+        }
+    }
+
+    /// How long to wait before the next sweep.
+    ///
+    /// A sweep is expensive — it blocks while listening on every interface — so
+    /// the cadence matters. In particular `.connecting` gets the slow beat: a
+    /// new connection is at its most fragile precisely then, and sweeping hard
+    /// while it waits for its first reply is what made device switching hang.
+    private var sweepInterval: Int {
+        switch controller?.status {
+        case .none: return 5            // nothing found yet, keep looking
+        case .connected, .connecting: return 60
+        case .disconnected, .error: return 15
         }
     }
 
     /// One discovery sweep. Rediscovering a known device refreshes what it
     /// reports rather than duplicating it.
     private func scanOnce() async {
+        var changed = false
         for await device in discovery.devices() {
             if let index = devices.firstIndex(where: { $0.host == device.host }) {
+                // Rewriting an unchanged device still fires `objectWillChange`,
+                // and the whole `Scene` depends on this object — so a sweep that
+                // found nothing new would rebuild the menu bar item every few
+                // seconds. `lastSeen` differs on every single sweep by design,
+                // which is exactly why it cannot take part in this decision.
+                guard devices[index].differsInPresentation(from: device) else { continue }
                 devices[index] = device
+                changed = true
             } else {
                 logger.info("Found \(device.displayName) at \(device.host)")
                 devices.append(device)
+                changed = true
             }
         }
-        isSearching = false
-        saveDevices()
+        if isSearching { isSearching = false }
+        if changed { saveDevices() }
 
         if selectedDevice == nil, let first = devices.first {
             let saved = UserDefaults.standard.string(forKey: lastDeviceIPKey)
@@ -78,27 +114,37 @@ final class AppViewModel: ObservableObject {
     }
 
     func rescan() {
+        let previous = controller
         selectedDevice = nil
-        controller?.disconnect()
         controller = nil
         devices.removeAll()
         isSearching = true
-        startDiscoveryLoop()
+        Task {
+            await previous?.disconnect()
+            startDiscoveryLoop()
+        }
     }
 
     // MARK: - Selection
 
     func select(_ device: YeelightDevice) {
-        // Disconnecting first matters: the device accepts only four connections
-        // and leaving one behind on every switch exhausts them.
-        controller?.disconnect()
+        guard device.host != selectedDevice?.host || controller == nil else { return }
+
+        let previous = controller
         selectedDevice = device
+        UserDefaults.standard.set(device.host, forKey: lastDeviceIPKey)
 
         let controller = LightController(device: device)
         self.controller = controller
-        controller.connect()
 
-        UserDefaults.standard.set(device.host, forKey: lastDeviceIPKey)
+        Task {
+            // The device allows four connections at once and only hands a slot
+            // back when the socket is really closed. Opening the next connection
+            // before the previous one is released costs two slots per switch,
+            // which is how both lights ended up refusing to answer at all.
+            await previous?.disconnect()
+            controller.connect()
+        }
         logger.info("Selected \(device.displayName)")
     }
 
@@ -119,10 +165,14 @@ final class AppViewModel: ObservableObject {
     func remove(_ device: YeelightDevice) {
         devices.removeAll { $0.host == device.host }
         if selectedDevice?.host == device.host {
-            controller?.disconnect()
+            let previous = controller
             controller = nil
             selectedDevice = nil
-            if let next = devices.first { select(next) }
+            let next = devices.first
+            Task {
+                await previous?.disconnect()
+                if let next { select(next) }
+            }
         }
         saveDevices()
         logger.info("Removed \(device.displayName)")

@@ -54,6 +54,9 @@ final class LightController: ObservableObject {
 
     private let connection: YeelightConnection
     private var stateTask: Task<Void, Never>?
+    /// Held so tearing the controller down cannot leave a connect in flight that
+    /// later reports success on a device the user has already switched away from.
+    private var connectTask: Task<Void, Never>?
 
     /// Matches the light to the screen. Owned here because it needs the same
     /// control connection — music mode's handshake goes over it.
@@ -87,10 +90,12 @@ final class LightController: ObservableObject {
         stateLoaded = false
         log("Connecting to \(device.host):\(device.port)…")
 
-        Task { [weak self] in
+        connectTask?.cancel()
+        connectTask = Task { [weak self] in
             guard let self else { return }
             do {
                 try await self.connection.connect()
+                guard !Task.isCancelled else { return }
                 self.status = .connected
                 self.log("Connected.")
                 self.observeState()
@@ -106,20 +111,35 @@ final class LightController: ObservableObject {
         }
     }
 
-    func disconnect() {
+    /// Closes the connection and gives the device's slot back.
+    ///
+    /// - Returns: once the socket is actually released. Callers that immediately
+    ///   open another connection **must** await this: a device accepts four at
+    ///   once, and switching without waiting holds two of them each time.
+    func disconnect() async {
         // Before closing: music mode holds a second socket and leaves the device
         // not reporting state, and both outlive the connection if not stopped.
         ambient.stop()
+        connectTask?.cancel()
+        connectTask = nil
         stateTask?.cancel()
         stateTask = nil
         status = .disconnected
-        Task { [connection] in await connection.close() }
+        await connection.close()
     }
 
     func refreshState() {
         Task { [weak self] in
             guard let self else { return }
-            do { try await self.connection.refreshState() } catch { self.report(error) }
+            do {
+                try await self.connection.refreshState()
+                // Refresh has to be a genuine way out of the loading screen.
+                // `connect()` returns early once the status is `.connected`, so
+                // if the first read never completed nothing else clears this.
+                self.stateLoaded = true
+            } catch {
+                self.report(error)
+            }
         }
     }
 
@@ -287,7 +307,23 @@ final class LightController: ObservableObject {
         // Optimistic so the indicator responds at once; the device's own
         // `flowing` property corrects it on the next notification.
         state.isFlowing = true
-        perform { try await $0.startOnAvailableEndpoint(flow) }
+
+        let endpointIsBackground = device.colorMethod == .backgroundSetRGB
+        if endpointIsBackground { state.backgroundIsOn = true } else { state.isOn = true }
+        publishToWidget()
+
+        perform { connection in
+            // A flow is a colour command, and the device refuses colour while the
+            // endpoint is off. Powering on first *and waiting for it* is the
+            // difference between the effect running and doing nothing at all —
+            // issuing the two as separate calls makes them race.
+            if endpointIsBackground {
+                try await connection.setBackgroundPower(true)
+            } else {
+                try await connection.setPower(true)
+            }
+            try await connection.startOnAvailableEndpoint(flow)
+        }
     }
 
     func stopEffect() {
