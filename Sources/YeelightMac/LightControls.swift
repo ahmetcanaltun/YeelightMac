@@ -255,9 +255,24 @@ struct LightControls: View {
     /// The device runs the countdown itself, so these survive quitting the app.
     private var sleepTimerSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("SLEEP TIMER")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(.secondary)
+            HStack {
+                Text("SLEEP TIMER")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(.secondary)
+                Spacer()
+                // A timer set in a previous launch shows up here too: the
+                // remaining minutes are read back from the device, not tracked.
+                if let ends = controller.sleepTimerEnds {
+                    HStack(spacing: 4) {
+                        Image(systemName: "timer")
+                        Text(ends, style: .timer).monospacedDigit()
+                    }
+                    .font(.system(size: 11))
+                    .foregroundColor(.accentColor)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Time left on the sleep timer")
+                }
+            }
 
             HStack(spacing: 12) {
                 ForEach([15, 30, 60], id: \.self) { minutes in

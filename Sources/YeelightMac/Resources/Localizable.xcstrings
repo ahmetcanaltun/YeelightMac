@@ -577,6 +577,22 @@
         }
       }
     },
+    "Time left on the sleep timer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time left on the sleep timer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uyku zamanlayıcısında kalan süre"
+          }
+        }
+      }
+    },
     "Warm": {
       "localizations": {
         "en": {

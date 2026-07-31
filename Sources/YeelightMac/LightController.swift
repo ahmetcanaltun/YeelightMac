@@ -54,6 +54,15 @@ final class LightController: ObservableObject {
 
     @Published private(set) var state = LightState()
 
+    /// When the device will switch itself off, or `nil` when no timer is set.
+    ///
+    /// Derived from the device's `delayoff` rather than tracked here, because
+    /// the countdown belongs to the device and keeps running with the app
+    /// closed. Kept as an end date rather than the minutes it was read as, so
+    /// the UI can count down on its own instead of asking the light every
+    /// minute what is left.
+    @Published private(set) var sleepTimerEnds: Date?
+
     /// A colour flow is running on the device.
     ///
     /// Read from the device rather than tracked locally: a flow outlives the
@@ -252,6 +261,12 @@ final class LightController: ObservableObject {
         release(.backgroundBrightness, if: snapshot.backgroundBrightness == state.backgroundBrightness)
         release(.backgroundRGB, if: snapshot.backgroundRGB == state.backgroundRGB)
 
+        // Read as minutes, held as a deadline. Zero is the device saying no
+        // timer is running, which is a real answer and not "unknown".
+        if let minutes = snapshot.sleepMinutesRemaining {
+            sleepTimerEnds = minutes > 0 ? Date().addingTimeInterval(TimeInterval(minutes * 60)) : nil
+        }
+
         state = state.merging(snapshot, ignoringSliders: isUserEditing, holding: Set(held.keys))
         publishToWidget()
     }
@@ -359,6 +374,9 @@ final class LightController: ObservableObject {
         let level = brightness ?? state.brightness
         state.isOn = true
         state.brightness = level
+        // Optimistic: the device only reports `delayoff` when it next tells us
+        // something, and a timer that shows nothing looks like it failed.
+        sleepTimerEnds = Date().addingTimeInterval(TimeInterval(minutes * 60))
         publishToWidget()
 
         perform { try await $0.setScene(.autoDelayOff(brightness: level, minutes: minutes)) }
