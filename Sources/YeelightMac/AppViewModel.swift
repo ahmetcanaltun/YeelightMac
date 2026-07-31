@@ -137,6 +137,7 @@ final class AppViewModel: ObservableObject {
         UserDefaults.standard.set(device.host, forKey: lastDeviceIPKey)
 
         let controller = LightController(device: device)
+        controller.onCapabilitiesLearned = { [weak self] measured in self?.adopt(measured) }
         self.controller = controller
 
         Task {
@@ -161,6 +162,39 @@ final class AppViewModel: ObservableObject {
             devices.append(device)
             saveDevices()
         }
+        select(device)
+
+        // Then ask it what it is. A device answers a search aimed straight at it
+        // just as it answers the broadcast, and that answer is the only place a
+        // real capability list exists. If it stays silent the controller falls
+        // back to measuring the device through `get_prop` once connected.
+        Task { [weak self] in
+            guard let described = await self?.discovery.probe(host: host) else { return }
+            self?.adopt(described, replacingLiveController: true)
+        }
+    }
+
+    /// Takes on what was learned about a device, whether it described itself or
+    /// had to be measured, and remembers it so the next launch starts informed.
+    ///
+    /// - Parameter replacingLiveController: whether a controller already running
+    ///   on the old, blanker device should be rebuilt on this one. True only for
+    ///   a device's own advertisement, which beats anything measured: it is the
+    ///   only source for `set_segment_rgb`, which no measurement can recover.
+    ///   A measurement arrives *from* the live controller, so rebuilding on it
+    ///   would only reconnect for nothing.
+    private func adopt(_ device: YeelightDevice, replacingLiveController: Bool = false) {
+        guard let index = devices.firstIndex(where: { $0.host == device.host }) else { return }
+        guard devices[index].differsInPresentation(from: device) else { return }
+
+        devices[index] = device
+        saveDevices()
+        logger.info("Learned capabilities for \(device.displayName): \(device.support.count) methods")
+
+        guard replacingLiveController, selectedDevice?.host == device.host else { return }
+        // `select` ignores a device that is already selected, so the selection
+        // has to be dropped for the new capabilities to take effect.
+        selectedDevice = nil
         select(device)
     }
 

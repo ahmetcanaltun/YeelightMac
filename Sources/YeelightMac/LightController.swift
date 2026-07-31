@@ -37,7 +37,13 @@ enum ConnectionStatus: String, CaseIterable {
 @MainActor
 final class LightController: ObservableObject {
 
-    let device: YeelightDevice
+    /// Published because a hand-entered device learns what it can do only after
+    /// connecting, and every capability-gated control reads this.
+    @Published private(set) var device: YeelightDevice
+
+    /// Called once a device that advertised nothing has been measured, so the
+    /// result can be saved instead of relearned on every launch.
+    var onCapabilitiesLearned: ((YeelightDevice) -> Void)?
 
     @Published private(set) var status: ConnectionStatus = .disconnected
     /// True once the first state has been read, so the UI can avoid showing
@@ -118,7 +124,14 @@ final class LightController: ObservableObject {
                 self.status = .connected
                 self.log("Connected.")
                 self.observeState()
-                try await self.connection.refreshState()
+                // Both paths read the same `get_prop`; a device that already
+                // advertised its capabilities just skips the deriving.
+                if self.device.support.isEmpty {
+                    let learned = try await self.connection.learnCapabilities()
+                    if !learned.isEmpty { self.adopt(learned) }
+                } else {
+                    try await self.connection.refreshState()
+                }
                 self.stateLoaded = true
             } catch {
                 self.status = .error
@@ -209,6 +222,20 @@ final class LightController: ObservableObject {
                 self.publishToWidget()
             }
         }
+    }
+
+    /// Takes on a support list measured from the device.
+    ///
+    /// `AmbientSync` holds its own copy to decide which streaming channel it can
+    /// use, so it has to be told too — otherwise a device measured as having no
+    /// colour at all would still be offered screen matching.
+    private func adopt(_ support: Set<String>) {
+        var updated = device
+        updated.support = support
+        device = updated
+        ambient.device = updated
+        log("Measured \(support.count) capabilities from the device itself.")
+        onCapabilitiesLearned?(updated)
     }
 
     private func apply(_ snapshot: YeelightState) {

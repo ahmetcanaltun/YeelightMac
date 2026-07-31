@@ -59,7 +59,9 @@ final class AmbientSync: ObservableObject {
     /// dock and the bottom of a wallpaper are not what they should be showing.
     private static let sampledTopFraction = 0.5
 
-    private let device: YeelightDevice
+    /// Set again when a hand-entered device is measured after connecting; which
+    /// channel and which endpoint this can use both come from it.
+    var device: YeelightDevice
     private let connection: YeelightConnection
     private let sampler = ScreenSampler()
     private var task: Task<Void, Never>?
