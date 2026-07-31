@@ -22,3 +22,7 @@ __pycache__/
 *.pyc
 venv/
 .env
+
+# Local working notes, not part of the repository
+ISSUES.md
+fototest/
