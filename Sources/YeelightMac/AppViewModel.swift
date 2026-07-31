@@ -79,7 +79,9 @@ final class AppViewModel: ObservableObject {
     private var sweepInterval: Int {
         switch controller?.status {
         case .none: return 5            // nothing found yet, keep looking
-        case .connected, .connecting: return 60
+        // `.reconnecting` gets the slow beat for the same reason `.connecting`
+        // does: the connection is at its most fragile precisely then.
+        case .connected, .connecting, .reconnecting: return 60
         case .disconnected, .error: return 15
         }
     }

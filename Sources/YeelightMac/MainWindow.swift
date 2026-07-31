@@ -282,11 +282,16 @@ private struct DeviceBody<Content: View>: View {
     var body: some View {
         switch controller.status {
         case .connected where controller.stateLoaded:
-            content()
-        case .connected, .connecting:
+            VStack(spacing: 12) {
+                if let error = controller.lastError {
+                    ErrorBanner(message: error)
+                }
+                content()
+            }
+        case .connected, .connecting, .reconnecting:
             VStack(spacing: 12) {
                 ProgressView()
-                Text(controller.status == .connecting ? "Connecting…" : "Loading state…")
+                Text(loadingMessage)
                     .font(.callout)
                     .foregroundColor(.secondary)
                 // Reachable now: a refresh that succeeds clears the loading state,
@@ -308,6 +313,14 @@ private struct DeviceBody<Content: View>: View {
                     .buttonStyle(.bordered)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private var loadingMessage: LocalizedStringKey {
+        switch controller.status {
+        case .connecting: "Connecting…"
+        case .reconnecting: "Connection dropped. Reconnecting…"
+        default: "Loading state…"
         }
     }
 }

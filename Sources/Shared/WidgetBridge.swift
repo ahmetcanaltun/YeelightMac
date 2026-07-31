@@ -17,9 +17,10 @@ enum WidgetBridge {
     /// identifier, so the same string has to be used on both sides.
     static let appGroupID = "LDLS3XMYC9.group.com.ahmetaltun.yeelightmac"
 
-    static var defaults: UserDefaults? {
-        UserDefaults(suiteName: appGroupID)
-    }
+    /// Resolved once. This used to be computed, so every publish built a fresh
+    /// `UserDefaults` — cheap alone, wasteful at the rate a streaming light
+    /// reports state.
+    static let defaults: UserDefaults? = UserDefaults(suiteName: appGroupID)
 
     enum Key {
         static let power = "widget.power"
@@ -36,7 +37,7 @@ enum WidgetBridge {
     }
 
     /// Snapshot the widget renders.
-    struct Snapshot {
+    struct Snapshot: Equatable {
         var isOn: Bool
         var brightness: Int
         var deviceName: String

@@ -96,4 +96,45 @@ final class SliderValueTests: XCTestCase {
         XCTAssertEqual(sliderValue(at: 5, width: 0), 0.0)
         XCTAssertEqual(sliderValue(at: 5, width: 22), 0.0)
     }
+
+    // MARK: - Protecting a value the user just set
+
+    func testHeldFieldIgnoresTheDevicesOlderValue() {
+        // The device publishes its whole accumulated state on every
+        // notification, so one sent for an unrelated property carries the stale
+        // power value. Without the hold, a freshly flipped switch snaps back.
+        var state = LightState()
+        state.isOn = true
+
+        let stale = YeelightState(properties: ["power": "off", "bright": "40"])
+        let merged = state.merging(stale, ignoringSliders: false, holding: [.isOn])
+
+        XCTAssertTrue(merged.isOn, "the switch the user just flipped must survive")
+        XCTAssertEqual(merged.brightness, 40, "unheld fields still follow the device")
+    }
+
+    func testUnheldFieldsStillFollowTheDevice() {
+        var state = LightState()
+        state.isOn = true
+
+        let update = YeelightState(properties: ["power": "off"])
+        let merged = state.merging(update, ignoringSliders: false)
+
+        XCTAssertFalse(merged.isOn, "with nothing held the device wins")
+    }
+
+    func testHoldingOneFieldDoesNotFreezeTheOthers() {
+        var state = LightState()
+        state.brightness = 90
+
+        let update = YeelightState(properties: [
+            "bright": "10", "ct": "3000", "bg_bright": "55"
+        ])
+        let merged = state.merging(update, ignoringSliders: false, holding: [.brightness])
+
+        XCTAssertEqual(merged.brightness, 90)
+        XCTAssertEqual(merged.colorTemperature, 3000)
+        XCTAssertEqual(merged.backgroundBrightness, 55)
+    }
 }
+

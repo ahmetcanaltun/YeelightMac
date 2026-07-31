@@ -120,8 +120,13 @@ private struct PopoverContent: View {
             switch controller.status {
             case .connected where controller.stateLoaded:
                 ScrollView {
-                    LightControls(controller: controller, sections: sections)
-                        .padding(20)
+                    VStack(spacing: 16) {
+                        if let error = controller.lastError {
+                            ErrorBanner(message: error)
+                        }
+                        LightControls(controller: controller, sections: sections)
+                    }
+                    .padding(20)
                 }
                 // A `ScrollView` is flexible vertically, and the popover window
                 // sizes itself to its content — with no bound of its own it
@@ -130,10 +135,10 @@ private struct PopoverContent: View {
                 // producing a popover taller than the screen.
                 .frame(minHeight: 220, maxHeight: 520)
 
-            case .connected, .connecting:
+            case .connected, .connecting, .reconnecting:
                 message {
                     ProgressView().scaleEffect(1.2)
-                    Text(controller.status == .connecting ? "Connecting..." : "Loading state...")
+                    Text(loadingMessage)
                         .font(.callout)
                         .foregroundColor(.secondary)
                     Button("Refresh") { controller.refreshState() }
@@ -153,6 +158,14 @@ private struct PopoverContent: View {
                         .buttonStyle(.bordered)
                 }
             }
+        }
+    }
+
+    private var loadingMessage: LocalizedStringKey {
+        switch controller.status {
+        case .connecting: "Connecting..."
+        case .reconnecting: "Connection dropped. Reconnecting..."
+        default: "Loading state..."
         }
     }
 
@@ -242,10 +255,41 @@ struct StatusDot: View {
 
     var body: some View {
         Circle()
-            .fill(status == .connected ? Color.green :
-                  status == .connecting ? Color.orange :
-                  status == .error ? Color.red : Color.gray)
+            .fill(color)
             .frame(width: 8, height: 8)
+    }
+
+    private var color: Color {
+        switch status {
+        case .connected: .green
+        case .connecting, .reconnecting: .orange
+        case .error: .red
+        case .disconnected: .gray
+        }
+    }
+}
+
+/// Shown while connected but something went wrong anyway.
+///
+/// A command that fails on a live connection used to leave no trace at all:
+/// `lastError` was only ever rendered on the error screen, which a connected
+/// device never reaches.
+struct ErrorBanner: View {
+    let message: String
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundColor(.orange)
+            Text(message)
+                .font(.system(size: 11))
+                .foregroundColor(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(8)
+        .background(Color.orange.opacity(0.12))
+        .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 }
 

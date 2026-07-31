@@ -16,6 +16,9 @@ enum ConnectionStatus: String, CaseIterable {
     case disconnected = "Offline"
     case connecting = "Connecting..."
     case connected = "Connected"
+    /// Dropped on its own and retrying. Distinct from `connecting`, which is a
+    /// connection the user asked for.
+    case reconnecting = "Reconnecting..."
     case error = "Error"
 
     /// `Text(String)` does not localize, so display text goes through here
@@ -57,6 +60,20 @@ final class LightController: ObservableObject {
     /// Held so tearing the controller down cannot leave a connect in flight that
     /// later reports success on a device the user has already switched away from.
     private var connectTask: Task<Void, Never>?
+    private var linkTask: Task<Void, Never>?
+    /// The tail of the command queue; see ``perform(_:)``.
+    private var commandChain: Task<Void, Never>?
+
+    /// Fields the user has just set, and until when they are protected from the
+    /// device's echo. See ``hold(_:)``.
+    private var held: [LightField: ContinuousClock.Instant] = [:]
+
+    /// Long enough for a command to reach the light and be reported back,
+    /// short enough that a change made elsewhere is not ignored for long.
+    private static let optimisticWindow = Duration.seconds(3)
+
+    /// What the widget was last told, so an unchanged state is not republished.
+    private var lastPublishedToWidget: WidgetBridge.Snapshot?
 
     /// Matches the light to the screen. Owned here because it needs the same
     /// control connection — music mode's handshake goes over it.
@@ -74,6 +91,7 @@ final class LightController: ObservableObject {
     }
 
     deinit {
+        linkTask?.cancel()
         stateTask?.cancel()
         let connection = self.connection
         Task { await connection.close() }
@@ -90,6 +108,7 @@ final class LightController: ObservableObject {
         stateLoaded = false
         log("Connecting to \(device.host):\(device.port)…")
 
+        observeLink()
         connectTask?.cancel()
         connectTask = Task { [weak self] in
             guard let self else { return }
@@ -124,6 +143,10 @@ final class LightController: ObservableObject {
         connectTask = nil
         stateTask?.cancel()
         stateTask = nil
+        linkTask?.cancel()
+        linkTask = nil
+        commandChain?.cancel()
+        commandChain = nil
         status = .disconnected
         await connection.close()
     }
@@ -154,42 +177,109 @@ final class LightController: ObservableObject {
         }
     }
 
+    /// Mirrors the connection's own view of itself.
+    ///
+    /// Recovery happens inside the actor, so without this the UI reported
+    /// "Connected" through every drop, backoff and final give-up, while each
+    /// command failed silently.
+    private func observeLink() {
+        linkTask?.cancel()
+        linkTask = Task { [weak self] in
+            guard let self else { return }
+            for await link in await self.connection.links() {
+                guard !Task.isCancelled else { return }
+                switch link {
+                case .disconnected:
+                    // `connect()` closes before opening, so a transient
+                    // disconnected here would flicker the UI for no reason.
+                    if self.status != .connecting { self.status = .disconnected }
+                case .connecting:
+                    self.status = .connecting
+                case .connected:
+                    self.status = .connected
+                    self.lastError = nil
+                case .reconnecting(let attempt, let total):
+                    self.status = .reconnecting
+                    self.log("Connection dropped; retrying (\(attempt)/\(total))…")
+                case .failed(let reason):
+                    self.status = .error
+                    self.lastError = reason
+                    self.log("Gave up reconnecting: \(reason)", level: .error)
+                }
+                self.publishToWidget()
+            }
+        }
+    }
+
     private func apply(_ snapshot: YeelightState) {
-        state = state.merging(snapshot, ignoringSliders: isUserEditing)
+        let now = ContinuousClock.now
+        held = held.filter { $0.value > now }
+
+        // A reported value that agrees with what we asked for means the change
+        // landed, so the field can go back to following the device immediately
+        // rather than waiting out the window.
+        release(.isOn, if: snapshot.isOn == state.isOn)
+        release(.brightness, if: snapshot.brightness == state.brightness)
+        release(.colorTemperature, if: snapshot.colorTemperature == state.colorTemperature)
+        release(.backgroundIsOn, if: snapshot.backgroundIsOn == state.backgroundIsOn)
+        release(.backgroundBrightness, if: snapshot.backgroundBrightness == state.backgroundBrightness)
+        release(.backgroundRGB, if: snapshot.backgroundRGB == state.backgroundRGB)
+
+        state = state.merging(snapshot, ignoringSliders: isUserEditing, holding: Set(held.keys))
         publishToWidget()
+    }
+
+    /// Protects a field the user just set from the device's own echo.
+    ///
+    /// Notifications carry the device's whole accumulated state, so one arriving
+    /// for an unrelated property re-asserts the *old* value of everything else.
+    /// Without this a toggle visibly springs back whenever anything else changes
+    /// in the same moment.
+    private func hold(_ field: LightField) {
+        held[field] = .now + Self.optimisticWindow
+    }
+
+    private func release(_ field: LightField, if confirmed: Bool) {
+        if confirmed { held[field] = nil }
     }
 
     // MARK: - Commands
 
     func setPower(_ on: Bool) {
         state.isOn = on // optimistic, so the toggle does not lag the network
+        hold(.isOn)
         publishToWidget()
         perform { try await $0.setPower(on) }
     }
 
     func setBrightness(_ value: Int) {
         state.brightness = value
+        hold(.brightness)
         publishToWidget()
         perform { try await $0.setBrightness(value) }
     }
 
     func setColorTemperature(_ kelvin: Int) {
         state.colorTemperature = kelvin
+        hold(.colorTemperature)
         perform { try await $0.setColorTemperature(kelvin) }
     }
 
     func setBackgroundPower(_ on: Bool) {
         state.backgroundIsOn = on
+        hold(.backgroundIsOn)
         perform { try await $0.setBackgroundPower(on) }
     }
 
     func setBackgroundBrightness(_ value: Int) {
         state.backgroundBrightness = value
+        hold(.backgroundBrightness)
         perform { try await $0.setBackgroundBrightness(value) }
     }
 
     func setBackgroundColor(rgb: Int) {
         state.backgroundRGB = rgb
+        hold(.backgroundRGB)
         perform { try await $0.setBackgroundColor(rgb: rgb) }
     }
 
@@ -333,8 +423,22 @@ final class LightController: ObservableObject {
 
     // MARK: - Helpers
 
+    /// Runs a command after every command already issued.
+    ///
+    /// Each call used to start its own unstructured task, so two commands from
+    /// one user action raced — and the device rejects brightness and colour
+    /// while the light is still off, so the loser was silently dropped. Presets
+    /// dodged this by moving to `set_scene`, but every other caller still had it.
+    ///
+    /// Chaining onto the previous task is enough: the ordering only has to hold
+    /// per device, which is also the unit the protocol constrains — one
+    /// connection, sixty commands a minute. A command that stalls delays the
+    /// ones behind it, which is why `send` has a timeout.
     private func perform(_ command: @escaping @Sendable (YeelightConnection) async throws -> Void) {
-        Task { [weak self, connection] in
+        let previous = commandChain
+        commandChain = Task { [weak self, connection] in
+            _ = await previous?.result
+            guard !Task.isCancelled else { return }
             do {
                 try await command(connection)
             } catch {
@@ -354,13 +458,36 @@ final class LightController: ObservableObject {
         if logs.count > 100 { logs.removeFirst() }
     }
 
+    /// Publishes to the widget, but only when it would show something different.
+    ///
+    /// This is called from every device notification, and a light being streamed
+    /// to reports several times a second — each one previously meant a write and
+    /// an XPC reload on the main actor, for a widget that displays power and
+    /// brightness and is throttled by the system anyway.
     private func publishToWidget() {
-        WidgetBridge.write(isOn: state.isOn,
-                           brightness: state.brightness,
-                           deviceName: device.displayName,
-                           isConnected: status == .connected)
+        let snapshot = WidgetBridge.Snapshot(isOn: state.isOn,
+                                             brightness: state.brightness,
+                                             deviceName: device.displayName,
+                                             isConnected: status == .connected)
+        guard snapshot != lastPublishedToWidget else { return }
+        lastPublishedToWidget = snapshot
+
+        WidgetBridge.write(isOn: snapshot.isOn,
+                           brightness: snapshot.brightness,
+                           deviceName: snapshot.deviceName,
+                           isConnected: snapshot.isConnected)
         WidgetCenter.shared.reloadAllTimelines()
     }
+}
+
+/// A value the user can set directly, and which the device echoes back.
+enum LightField: Hashable {
+    case isOn
+    case brightness
+    case colorTemperature
+    case backgroundIsOn
+    case backgroundBrightness
+    case backgroundRGB
 }
 
 /// The concrete values the controls bind to.
@@ -376,22 +503,39 @@ struct LightState: Equatable {
     var backgroundRGB: Int?
     var isFlowing = false
 
-    /// Takes whatever the device reported, but leaves the values a slider owns
-    /// alone while the user is dragging.
-    func merging(_ snapshot: YeelightState, ignoringSliders: Bool) -> LightState {
+    /// Takes whatever the device reported, but leaves alone the values a slider
+    /// owns while the user is dragging, and any field in `holding`.
+    ///
+    /// `holding` is what stops a freshly flipped switch snapping back. The
+    /// device publishes its whole accumulated state on every notification, so a
+    /// brightness change arriving between "turn on" and the device noticing it
+    /// carries the *old* power value and overwrites the new one.
+    func merging(_ snapshot: YeelightState,
+                 ignoringSliders: Bool,
+                 holding: Set<LightField> = []) -> LightState {
         var result = self
-        if let value = snapshot.isOn { result.isOn = value }
-        if let value = snapshot.backgroundIsOn { result.backgroundIsOn = value }
-        if let value = snapshot.backgroundRGB { result.backgroundRGB = value }
+        if let value = snapshot.isOn, !holding.contains(.isOn) { result.isOn = value }
+        if let value = snapshot.backgroundIsOn, !holding.contains(.backgroundIsOn) {
+            result.backgroundIsOn = value
+        }
+        if let value = snapshot.backgroundRGB, !holding.contains(.backgroundRGB) {
+            result.backgroundRGB = value
+        }
         // Whichever endpoint this device animates on is the one that matters.
         if let value = snapshot.backgroundIsFlowing ?? snapshot.isFlowing {
             result.isFlowing = value
         }
 
         guard !ignoringSliders else { return result }
-        if let value = snapshot.brightness { result.brightness = value }
-        if let value = snapshot.colorTemperature { result.colorTemperature = value }
-        if let value = snapshot.backgroundBrightness { result.backgroundBrightness = value }
+        if let value = snapshot.brightness, !holding.contains(.brightness) {
+            result.brightness = value
+        }
+        if let value = snapshot.colorTemperature, !holding.contains(.colorTemperature) {
+            result.colorTemperature = value
+        }
+        if let value = snapshot.backgroundBrightness, !holding.contains(.backgroundBrightness) {
+            result.backgroundBrightness = value
+        }
         return result
     }
 }
