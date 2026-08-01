@@ -345,26 +345,32 @@ struct LiveEffects: View {
     @ObservedObject var ambient: AmbientSync
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             Text("LIVE")
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundColor(.secondary)
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                ForEach(SegmentEffect.allCases, id: \.self) { effect in
-                    ScenePill(name: effect.displayName,
-                              icon: effect.icon,
-                              isActive: ambient.runningEffect == effect) {
-                        // Tapping the running effect stops it, so the section
+                ForEach(SegmentEffect.Pattern.allCases, id: \.self) { pattern in
+                    ScenePill(name: pattern.displayName,
+                              icon: pattern.icon,
+                              isActive: isPlaying(pattern)) {
+                        // Tapping the playing pattern stops it, so the section
                         // needs no separate stop button.
-                        if ambient.runningEffect == effect {
+                        if isPlaying(pattern) {
                             ambient.stop()
                         } else {
-                            ambient.start(.effect(effect))
+                            // Each pattern brings its own defaults rather than
+                            // inheriting the last one's: a plasma's minute-long
+                            // cycle is not a comet, and arriving at a pattern
+                            // that looks broken teaches nothing about it.
+                            ambient.play(SegmentEffect(pattern: pattern))
                         }
                     }
                 }
             }
+
+            knobs
 
             Text(caption)
                 .font(.system(size: 10))
@@ -373,12 +379,80 @@ struct LiveEffects: View {
         }
     }
 
+    /// The same two controls for every pattern, which is the point: there is no
+    /// right speed for a comet in the abstract, only in a room.
+    private var knobs: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                Text("Palette")
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
+                    .frame(width: 60, alignment: .leading)
+                Spacer()
+                Picker("", selection: paletteBinding) {
+                    ForEach(Palette.all, id: \.name) { palette in
+                        Text(palette.displayName).tag(palette.name)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(width: 130)
+            }
+
+            knob("Speed", value: speedBinding)
+            if ambient.effect.pattern.usesIntensity {
+                // Named after what it does in this pattern rather than after
+                // the variable it sets: one control driving eight different
+                // things is a mystery knob if it keeps one name.
+                knob(ambient.effect.pattern.intensityLabel, value: intensityBinding)
+            }
+        }
+    }
+
+    private func knob(_ label: LocalizedStringKey, value: Binding<Double>) -> some View {
+        HStack(spacing: 8) {
+            Text(label)
+                .font(.system(size: 11))
+                .foregroundColor(.secondary)
+                .frame(width: 60, alignment: .leading)
+            Slider(value: value, in: 0...1)
+                .controlSize(.small)
+                .accessibilityLabel(label)
+        }
+    }
+
+    private func isPlaying(_ pattern: SegmentEffect.Pattern) -> Bool {
+        ambient.isPlayingEffect && ambient.effect.pattern == pattern
+    }
+
+    // Retuning rather than restarting: the light keeps animating while a slider
+    // moves, which is the only way to tell whether the new value is better.
+    private var speedBinding: Binding<Double> {
+        Binding(get: { ambient.effect.speed },
+                set: { var effect = ambient.effect; effect.speed = $0; ambient.retune(effect) })
+    }
+
+    private var intensityBinding: Binding<Double> {
+        Binding(get: { ambient.effect.intensity },
+                set: { var effect = ambient.effect; effect.intensity = $0; ambient.retune(effect) })
+    }
+
+    private var paletteBinding: Binding<String> {
+        Binding(get: { ambient.effect.palette.name },
+                set: { name in
+                    guard let palette = Palette.named(name) else { return }
+                    var effect = ambient.effect
+                    effect.palette = palette
+                    ambient.retune(effect)
+                })
+    }
+
     private var caption: LocalizedStringKey {
-        if let error = ambient.lastError, ambient.runningEffect == nil {
+        if let error = ambient.lastError, !ambient.isPlayingEffect {
             // The device's or the system's words, so not a translatable string.
             return LocalizedStringKey(error)
         }
-        if case .effect(_, let zones) = ambient.mode, zones > 1 {
+        if case .effect(let zones) = ambient.mode, zones > 1 {
             return "Animating \(zones) sections separately. Stops when the app quits."
         }
         return "Animated from the app, so each section can differ. Stops when the app quits."
@@ -431,24 +505,65 @@ enum DeviceEffect: String, CaseIterable, Identifiable {
     }
 }
 
-extension SegmentEffect {
+extension SegmentEffect.Pattern {
     /// Names and icons live here rather than in `YeelightKit`, which has no
     /// view layer and no localization to draw on.
     var displayName: LocalizedStringKey {
         switch self {
-        case .sweep: return "Sweep"
-        case .rainbow: return "Rainbow"
-        case .pulse: return "Pulse"
-        case .police: return "Police"
+        case .comet: return "Comet"
+        case .scanner: return "Scanner"
+        case .chase: return "Chase"
+        case .alternate: return "Alternate"
+        case .twinkle: return "Twinkle"
+        case .fire: return "Fire"
+        case .plasma: return "Plasma"
+        case .breathe: return "Breathe"
         }
     }
 
     var icon: String {
         switch self {
-        case .sweep: return "arrow.left.and.right"
-        case .rainbow: return "rainbow"
-        case .pulse: return "waveform.path.ecg"
-        case .police: return "light.beacon.max"
+        case .comet: return "arrow.right.to.line"
+        case .scanner: return "arrow.left.arrow.right"
+        case .chase: return "ellipsis"
+        case .alternate: return "light.beacon.max"
+        case .twinkle: return "sparkles"
+        case .fire: return "flame"
+        case .plasma: return "water.waves"
+        case .breathe: return "waveform.path.ecg"
+        }
+    }
+
+    /// What the intensity control does *here*.
+    ///
+    /// One slider driving eight different things needs eight names, or it is a
+    /// mystery knob. This is the one piece of WLED's model that cannot be
+    /// shared: the control is the same, what it means is not.
+    var intensityLabel: LocalizedStringKey {
+        switch self {
+        case .comet, .scanner: return "Trail"
+        case .chase: return "Contrast"
+        case .alternate: return "Amount"   // unused; the control is hidden
+        case .twinkle: return "Density"
+        case .fire: return "Sparks"
+        case .plasma: return "Spread"
+        case .breathe: return "Depth"
+        }
+    }
+}
+
+extension Palette {
+    var displayName: LocalizedStringKey {
+        switch name {
+        case "rainbow": return "Rainbow"
+        case "ocean": return "Ocean"
+        case "fire": return "Fire"
+        case "forest": return "Forest"
+        case "sunset": return "Sunset"
+        case "ice": return "Ice"
+        case "party": return "Party"
+        case "police": return "Police"
+        default: return LocalizedStringKey(name)
         }
     }
 }

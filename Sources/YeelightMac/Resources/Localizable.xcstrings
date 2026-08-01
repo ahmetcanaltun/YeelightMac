@@ -17,6 +17,22 @@
         }
       }
     },
+    "Alternate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alternate"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Değişmeli"
+          }
+        }
+      }
+    },
     "Ambilight": {
       "localizations": {
         "en": {
@@ -29,6 +45,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Arka Işık"
+          }
+        }
+      }
+    },
+    "Amount": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amount"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miktar"
           }
         }
       }
@@ -65,6 +97,22 @@
         }
       }
     },
+    "Breathe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Breathe"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nefes"
+          }
+        }
+      }
+    },
     "Brightness": {
       "localizations": {
         "en": {
@@ -93,6 +141,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mum"
+          }
+        }
+      }
+    },
+    "Chase": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chase"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kovalama"
+          }
+        }
+      }
+    },
+    "Comet": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comet"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kuyruklu yıldız"
           }
         }
       }
@@ -145,6 +225,22 @@
         }
       }
     },
+    "Contrast": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contrast"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontrast"
+          }
+        }
+      }
+    },
     "Cool": {
       "localizations": {
         "en": {
@@ -173,6 +269,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rahat"
+          }
+        }
+      }
+    },
+    "Density": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Density"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yoğunluk"
+          }
+        }
+      }
+    },
+    "Depth": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Depth"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Derinlik"
           }
         }
       }
@@ -241,6 +369,22 @@
         }
       }
     },
+    "Fire": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fire"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ateş"
+          }
+        }
+      }
+    },
     "Following the screen in real time.": {
       "localizations": {
         "en": {
@@ -257,6 +401,22 @@
         }
       }
     },
+    "Forest": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forest"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orman"
+          }
+        }
+      }
+    },
     "Gaming": {
       "localizations": {
         "en": {
@@ -269,6 +429,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Oyun"
+          }
+        }
+      }
+    },
+    "Ice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ice"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buz"
           }
         }
       }
@@ -513,6 +689,54 @@
         }
       }
     },
+    "Palette": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Palette"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Palet"
+          }
+        }
+      }
+    },
+    "Party": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Party"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parti"
+          }
+        }
+      }
+    },
+    "Plasma": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plasma"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plazma"
+          }
+        }
+      }
+    },
     "Police": {
       "localizations": {
         "en": {
@@ -657,6 +881,22 @@
         }
       }
     },
+    "Scanner": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanner"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarayıcı"
+          }
+        }
+      }
+    },
     "Searching...": {
       "localizations": {
         "en": {
@@ -685,6 +925,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ayarlar..."
+          }
+        }
+      }
+    },
+    "Sparks": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sparks"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kıvılcım"
+          }
+        }
+      }
+    },
+    "Speed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speed"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hız"
+          }
+        }
+      }
+    },
+    "Spread": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spread"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yayılım"
           }
         }
       }
@@ -797,6 +1085,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uyku zamanlayıcısında kalan süre"
+          }
+        }
+      }
+    },
+    "Trail": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trail"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kuyruk"
+          }
+        }
+      }
+    },
+    "Twinkle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twinkle"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Işıldama"
           }
         }
       }
