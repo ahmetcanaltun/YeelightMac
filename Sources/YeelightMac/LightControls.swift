@@ -313,12 +313,11 @@ struct LightControls: View {
                         .font(.system(size: 10, weight: .semibold))
                         .foregroundColor(.secondary)
                 }
-                HStack(spacing: 12) {
-                    ScenePill(name: "Police", icon: "light.beacon.max") {
-                        controller.startEffect(.police)
-                    }
-                    ScenePill(name: "Rainbow", icon: "rainbow") {
-                        controller.startEffect(.rainbow)
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                    ForEach(DeviceEffect.allCases) { effect in
+                        ScenePill(name: effect.displayName, icon: effect.icon) {
+                            controller.startEffect(effect.flow)
+                        }
                     }
                     ScenePill(name: "Stop", icon: "stop.circle") {
                         controller.stopEffect()
@@ -383,6 +382,52 @@ struct LiveEffects: View {
             return "Animating \(zones) sections separately. Stops when the app quits."
         }
         return "Animated from the app, so each section can differ. Stops when the app quits."
+    }
+}
+
+/// The device-side flows offered in the UI, in the order they are shown.
+///
+/// A list rather than scattered call sites: which flows exist is a product
+/// decision, while `ColorFlow` in the library is the means of expressing one.
+enum DeviceEffect: String, CaseIterable, Identifiable {
+    case police, rainbow, disco, ocean, candle, sunrise, sunset
+
+    var id: String { rawValue }
+
+    var flow: ColorFlow {
+        switch self {
+        case .police: return .police
+        case .rainbow: return .rainbow
+        case .disco: return .disco
+        case .ocean: return .ocean
+        case .candle: return .candle
+        case .sunrise: return .sunrise()
+        case .sunset: return .sunset()
+        }
+    }
+
+    var displayName: LocalizedStringKey {
+        switch self {
+        case .police: return "Police"
+        case .rainbow: return "Rainbow"
+        case .disco: return "Disco"
+        case .ocean: return "Ocean"
+        case .candle: return "Candle"
+        case .sunrise: return "Sunrise"
+        case .sunset: return "Sunset"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .police: return "light.beacon.max"
+        case .rainbow: return "rainbow"
+        case .disco: return "sparkles"
+        case .ocean: return "water.waves"
+        case .candle: return "flame"
+        case .sunrise: return "sunrise"
+        case .sunset: return "sunset"
+        }
     }
 }
 
