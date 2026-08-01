@@ -447,7 +447,10 @@ final class LightController: ObservableObject {
         // `flowing` property corrects it on the next notification.
         state.isFlowing = true
 
-        let endpointIsBackground = device.colorMethod == .backgroundSetRGB
+        // Which engine runs the flow depends on what the flow asks for, so the
+        // light being powered on has to be worked out the same way — powering
+        // on the wrong one leaves the flow refused and the room dark.
+        let endpointIsBackground = device.endpoint(for: flow) == .background
         if endpointIsBackground { state.backgroundIsOn = true } else { state.isOn = true }
         publishToWidget()
 
@@ -573,10 +576,12 @@ struct LightState: Equatable {
         if let value = snapshot.backgroundRGB, !holding.contains(.backgroundRGB) {
             result.backgroundRGB = value
         }
-        // Whichever endpoint this device animates on is the one that matters.
-        if let value = snapshot.backgroundIsFlowing ?? snapshot.isFlowing {
-            result.isFlowing = value
-        }
+        // Either engine may be the one animating — a colour flow goes to the
+        // background light, a candle to the main one — so a flow is running if
+        // *either* says so. Preferring one engine's answer showed a running
+        // candle as stopped.
+        let flowing = [snapshot.isFlowing, snapshot.backgroundIsFlowing].compactMap { $0 }
+        if !flowing.isEmpty { result.isFlowing = flowing.contains(true) }
 
         guard !ignoringSliders else { return result }
         if let value = snapshot.brightness, !holding.contains(.brightness) {
