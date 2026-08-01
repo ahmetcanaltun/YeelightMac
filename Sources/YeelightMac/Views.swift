@@ -229,7 +229,8 @@ struct AmbientSection: View {
             return "Following the screen in real time."
         case .paced:
             return "This light has no fast channel, so colours fade over two seconds."
-        case nil:
+        // An effect is running, so this section is idle and says what it does.
+        case .effect, nil:
             return "Matches the light to the average colour of your screen."
         }
     }

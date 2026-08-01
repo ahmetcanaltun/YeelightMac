@@ -9,7 +9,13 @@ import os.log
 
 private let logger = Logger(subsystem: "com.ahmetaltun.yeelightmac", category: "AmbientSync")
 
-/// Drives one light from the colour of the screen.
+/// Drives one light live, from the screen or from an animation of our own.
+///
+/// Both sources want exactly the same scarce thing — a quota-free channel, the
+/// light powered on, and the sections addressed in order — so they are one
+/// object rather than two. That also makes them mutually exclusive by
+/// construction, and two things writing colours to one light at once is a bug
+/// this project has already paid for once.
 ///
 /// How fast this can run is decided entirely by the device, and the two devices
 /// this was built against sit on opposite sides of that line:
@@ -24,6 +30,13 @@ private let logger = Logger(subsystem: "com.ahmetaltun.yeelightmac", category: "
 @MainActor
 final class AmbientSync: ObservableObject {
 
+    /// Where the colours come from.
+    enum Source: Equatable {
+        case screen
+        /// An animation generated here, a colour per section per frame.
+        case effect(SegmentEffect)
+    }
+
     enum Mode: Equatable {
         /// The light's sections are driven independently, so the left of the
         /// screen reaches the left of the light. `fast` is false when the
@@ -33,11 +46,16 @@ final class AmbientSync: ObservableObject {
         case streaming
         /// One colour, quota-limited; the device tweens between what we send.
         case paced
+        /// An effect of ours is running, over `zones` sections.
+        case effect(SegmentEffect, zones: Int)
     }
 
     @Published private(set) var isRunning = false
     @Published private(set) var mode: Mode?
     @Published private(set) var lastError: String?
+    /// What is being asked for, which is known before the channel is open and
+    /// therefore before ``mode``. The UI shows which effect is selected from it.
+    @Published private(set) var source: Source = .screen
 
     /// Sampling cadence for each mode, and the transition the device is asked
     /// to make between two samples.
@@ -65,6 +83,8 @@ final class AmbientSync: ObservableObject {
     private let connection: YeelightConnection
     private let sampler = ScreenSampler()
     private var task: Task<Void, Never>?
+    /// Which run is the current one; see ``start(_:)``.
+    private var generation = 0
     private var session: YeelightMusicSession?
     private var udpSession: YeelightUDPSession?
 
@@ -80,11 +100,40 @@ final class AmbientSync: ObservableObject {
     /// Whether this device can have its colour driven at all.
     var isSupported: Bool { device.colorMethod != nil }
 
-    func start() {
-        guard !isRunning, isSupported else { return }
+    /// Whether an effect of ours can run on this device.
+    ///
+    /// It needs a quota-free channel. Sixteen frames a second against sixty
+    /// commands a minute is not a slower effect, it is a rejected one — so
+    /// where there is no such channel the device's own colour flows are the
+    /// honest offer, and they run without the app anyway.
+    var canRunEffects: Bool {
+        isSupported && (YeelightUDPSession.isSupported(device) || device.supports(.setMusic))
+    }
+
+    func start() { start(.screen) }
+
+    /// Starts, or switches what is driving the light.
+    ///
+    /// Switching sources tears the channel down and opens it again, which is a
+    /// few milliseconds and keeps the setup in one place. Asking for what is
+    /// already running does nothing rather than restarting it.
+    func start(_ source: Source) {
+        guard isSupported else { return }
+        if isRunning {
+            guard source != self.source else { return }
+            stop()
+        }
+        self.source = source
         isRunning = true
         lastError = nil
-        task = Task { [weak self] in await self?.run() }
+
+        // A cancelled run finishes asynchronously, after this method has already
+        // started its replacement. Without something to tell the two apart, the
+        // old one's tidying up would tear down the new one — switching from one
+        // effect to another would stop the light instead of changing it.
+        generation += 1
+        let generation = self.generation
+        task = Task { [weak self] in await self?.run(generation: generation) }
     }
 
     func stop() {
@@ -104,15 +153,30 @@ final class AmbientSync: ObservableObject {
         }
     }
 
-    func toggle() { isRunning ? stop() : start() }
+    /// Whether the *screen* is what is driving the light. The switch in the UI
+    /// must not read as on because an effect happens to be running.
+    var isMatchingScreen: Bool { isRunning && source == .screen }
+
+    /// The effect running now, if it is an effect rather than the screen.
+    var runningEffect: SegmentEffect? {
+        guard isRunning, case .effect(let effect) = source else { return nil }
+        return effect
+    }
+
+    func toggle() { isMatchingScreen ? stop() : start(.screen) }
 
     // MARK: - Internals
 
-    private func run() async {
+    private func run(generation: Int) async {
+        /// True while this is still the run the object is showing. A superseded
+        /// run must not touch published state on its way out.
+        var isCurrent: Bool { generation == self.generation }
+
         do {
             // `set_rgb` and friends are only accepted while the light is on, so
             // a sync that starts against a dark light would silently do nothing.
             try await powerOnColorEndpoint()
+            guard isCurrent else { return }
 
             // Segments win over one colour: matching *where* the colour is on
             // screen is a bigger difference than matching it sooner.
@@ -122,52 +186,126 @@ final class AmbientSync: ObservableObject {
             // with segments are precisely the ones without music mode, which is
             // why the UDP session matters here — without it, segment updates
             // crawl along at the 60-per-minute limit.
+            //
+            // Opening a channel is not cancellable, so a superseded run can
+            // arrive here holding a live session. It has to close its own rather
+            // than store it: overwriting `udpSession` would drop the session the
+            // current run is using without ever stopping it, and the device
+            // holds what it is not told to release.
             let udp = await startUDPSessionIfSupported()
+            guard isCurrent else {
+                await udp?.stop()
+                return
+            }
             self.udpSession = udp
+
             let session = udp == nil ? try await startMusicSessionIfSupported() : nil
+            guard isCurrent else {
+                await session?.stopAndNotifyDevice()
+                return
+            }
             self.session = session
 
             let quotaFree = udp != nil || session != nil
-            if let zones {
-                mode = .segmented(zones: zones, fast: udp != nil)
-            } else {
-                mode = quotaFree ? .streaming : .paced
-            }
 
-            let interval: Duration
-            if zones != nil {
-                interval = udp == nil ? Self.segmentInterval : Self.musicInterval
-            } else {
-                interval = quotaFree ? Self.musicInterval : Self.pacedInterval
-            }
-            let colors = try await sampler.start(interval: interval,
-                                                 zones: zones ?? 0,
-                                                 topFraction: Self.sampledTopFraction)
-
-            for await color in colors {
-                guard !Task.isCancelled else { break }
-                if zones != nil, !color.zones.isEmpty {
-                    if let udp {
-                        try await udp.setSegmentColors(color.zones)
-                    } else {
-                        try await connection.setSegmentColors(color.zones)
-                    }
-                } else if let udp {
-                    try await udp.setColor(rgb: color.rgb)
-                } else if let session {
-                    try await session.setColor(rgb: color.rgb)
-                } else {
-                    try await connection.setColorOnAvailableEndpoint(
-                        rgb: color.rgb,
-                        effect: .smooth,
-                        duration: Int(Self.pacedInterval.milliseconds))
-                }
+            switch source {
+            case .screen:
+                try await matchScreen(zones: zones, udp: udp, session: session, quotaFree: quotaFree)
+            case .effect(let effect):
+                try await run(effect, zones: zones, udp: udp, session: session, quotaFree: quotaFree)
             }
         } catch {
-            if !(error is CancellationError) { fail(with: error) }
+            if !(error is CancellationError), isCurrent { fail(with: error) }
         }
 
-        if isRunning { stop() }
+        if isRunning, isCurrent { stop() }
+    }
+
+    private func matchScreen(zones: Int?,
+                             udp: YeelightUDPSession?,
+                             session: YeelightMusicSession?,
+                             quotaFree: Bool) async throws {
+        if let zones {
+            mode = .segmented(zones: zones, fast: udp != nil)
+        } else {
+            mode = quotaFree ? .streaming : .paced
+        }
+
+        let interval: Duration
+        if zones != nil {
+            interval = udp == nil ? Self.segmentInterval : Self.musicInterval
+        } else {
+            interval = quotaFree ? Self.musicInterval : Self.pacedInterval
+        }
+        let colors = try await sampler.start(interval: interval,
+                                             zones: zones ?? 0,
+                                             topFraction: Self.sampledTopFraction)
+
+        for await color in colors {
+            guard !Task.isCancelled else { break }
+            if zones != nil, !color.zones.isEmpty {
+                try await send(color.zones, udp: udp, session: session)
+            } else if let udp {
+                try await udp.setColor(rgb: color.rgb)
+            } else if let session {
+                try await session.setColor(rgb: color.rgb)
+            } else {
+                try await connection.setColorOnAvailableEndpoint(
+                    rgb: color.rgb,
+                    effect: .smooth,
+                    duration: Int(Self.pacedInterval.milliseconds))
+            }
+        }
+    }
+
+    /// Drives an effect of ours, frame by frame.
+    ///
+    /// Unlike screen matching there is no slow fallback: an effect is motion,
+    /// and motion at one frame a second is not a dimmer version of the same
+    /// thing. Devices without a fast channel are offered the device-side colour
+    /// flows instead, which do not have this problem because they run there.
+    ///
+    /// The frame is a function of elapsed time rather than of how many frames
+    /// have been sent, so a late frame corrects itself instead of the animation
+    /// falling behind.
+    private func run(_ effect: SegmentEffect,
+                     zones: Int?,
+                     udp: YeelightUDPSession?,
+                     session: YeelightMusicSession?,
+                     quotaFree: Bool) async throws {
+        guard quotaFree else { throw EffectError.needsFastChannel }
+
+        let sections = zones ?? 1
+        mode = .effect(effect, zones: sections)
+
+        let started = ContinuousClock.now
+        while !Task.isCancelled {
+            let elapsed = (ContinuousClock.now - started).seconds
+            let colors = effect.colors(zones: sections, at: elapsed)
+
+            if zones != nil {
+                try await send(colors, udp: udp, session: session)
+            } else if let udp {
+                try await udp.setColor(rgb: colors[0])
+            } else if let session {
+                try await session.setColor(rgb: colors[0])
+            }
+            try await Task.sleep(for: Self.musicInterval)
+        }
+    }
+
+    /// One frame of section colours, over whichever channel is open.
+    private func send(_ colors: [Int],
+                      udp: YeelightUDPSession?,
+                      session: YeelightMusicSession?) async throws {
+        if let udp {
+            try await udp.setSegmentColors(colors)
+        } else {
+            // No device seen so far has both segments and music mode — they are
+            // opposite sides of the same split — so in practice this is the
+            // quota-limited connection, paced accordingly by the caller.
+            try await connection.setSegmentColors(colors)
+        }
     }
 
     /// Returns a live music session, or `nil` when this device has none and the
@@ -220,8 +358,25 @@ final class AmbientSync: ObservableObject {
     }
 }
 
+/// Why an effect could not run. Rare enough to be one case, and the message is
+/// shown to the user rather than logged.
+enum EffectError: LocalizedError {
+    case needsFastChannel
+
+    var errorDescription: String? {
+        switch self {
+        case .needsFastChannel:
+            return String(localized: "This light has no fast channel, so effects have to run on the device itself.")
+        }
+    }
+}
+
 private extension Duration {
     var milliseconds: Int64 {
         components.seconds * 1000 + components.attoseconds / 1_000_000_000_000_000
+    }
+
+    var seconds: Double {
+        Double(components.seconds) + Double(components.attoseconds) / 1e18
     }
 }
