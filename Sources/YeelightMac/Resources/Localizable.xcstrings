@@ -33,6 +33,38 @@
         }
       }
     },
+    "Animated from the app, so each section can differ. Stops when the app quits.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Animated from the app, so each section can differ. Stops when the app quits."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uygulamadan sürülüyor, böylece her bölüm farklı olabiliyor. Uygulama kapanınca durur."
+          }
+        }
+      }
+    },
+    "Animating %lld sections separately. Stops when the app quits.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Animating %lld sections separately. Stops when the app quits."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld bölüm ayrı ayrı canlandırılıyor. Uygulama kapanınca durur."
+          }
+        }
+      }
+    },
     "Brightness": {
       "localizations": {
         "en": {
@@ -209,6 +241,22 @@
         }
       }
     },
+    "LIVE": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LIVE"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CANLI"
+          }
+        }
+      }
+    },
     "Light off": {
       "localizations": {
         "en": {
@@ -369,6 +417,22 @@
         }
       }
     },
+    "ON THE LIGHT": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ON THE LIGHT"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LAMBADA"
+          }
+        }
+      }
+    },
     "Offline": {
       "localizations": {
         "en": {
@@ -413,6 +477,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Polis"
+          }
+        }
+      }
+    },
+    "Pulse": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulse"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nabız"
           }
         }
       }
@@ -477,6 +557,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tekrar Dene"
+          }
+        }
+      }
+    },
+    "Runs on the light itself, so it keeps going after the app quits — but the whole light is one colour.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runs on the light itself, so it keeps going after the app quits — but the whole light is one colour."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lambanın kendisinde çalışır, uygulama kapansa da sürer — ama tüm lamba tek renk olur."
           }
         }
       }
@@ -557,6 +653,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Durdur"
+          }
+        }
+      }
+    },
+    "Sweep": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sweep"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Süpürme"
+          }
+        }
+      }
+    },
+    "This light has no fast channel, so effects have to run on the device itself.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This light has no fast channel, so effects have to run on the device itself."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu lambanın hızlı kanalı yok, efektler cihazın kendisinde çalışmak zorunda."
           }
         }
       }

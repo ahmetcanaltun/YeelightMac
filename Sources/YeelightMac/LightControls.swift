@@ -300,17 +300,110 @@ struct LightControls: View {
                 }
             }
 
-            HStack(spacing: 12) {
-                ScenePill(name: "Police", icon: "light.beacon.max") {
-                    controller.startEffect(.police)
+            // `AmbientSync` is a nested observable object, so the live effects
+            // take it directly rather than reaching through the controller —
+            // otherwise the pills never light up.
+            if controller.ambient.canRunEffects {
+                LiveEffects(ambient: controller.ambient)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                if controller.ambient.canRunEffects {
+                    Text("ON THE LIGHT")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundColor(.secondary)
                 }
-                ScenePill(name: "Rainbow", icon: "rainbow") {
-                    controller.startEffect(.rainbow)
+                HStack(spacing: 12) {
+                    ScenePill(name: "Police", icon: "light.beacon.max") {
+                        controller.startEffect(.police)
+                    }
+                    ScenePill(name: "Rainbow", icon: "rainbow") {
+                        controller.startEffect(.rainbow)
+                    }
+                    ScenePill(name: "Stop", icon: "stop.circle") {
+                        controller.stopEffect()
+                    }
                 }
-                ScenePill(name: "Stop", icon: "stop.circle") {
-                    controller.stopEffect()
+                if controller.ambient.canRunEffects {
+                    Text("Runs on the light itself, so it keeps going after the app quits — but the whole light is one colour.")
+                        .font(.system(size: 10))
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
+        }
+    }
+}
+
+/// Effects generated here, a colour per section per frame.
+///
+/// Only shown where they can actually run: they need the quota-free channel,
+/// and animating at one frame a second is not a slower effect but a broken one.
+/// Where that channel is missing, the device's own colour flows are the whole
+/// offer — which is also why both are on screen together.
+struct LiveEffects: View {
+
+    @ObservedObject var ambient: AmbientSync
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("LIVE")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundColor(.secondary)
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                ForEach(SegmentEffect.allCases, id: \.self) { effect in
+                    ScenePill(name: effect.displayName,
+                              icon: effect.icon,
+                              isActive: ambient.runningEffect == effect) {
+                        // Tapping the running effect stops it, so the section
+                        // needs no separate stop button.
+                        if ambient.runningEffect == effect {
+                            ambient.stop()
+                        } else {
+                            ambient.start(.effect(effect))
+                        }
+                    }
+                }
+            }
+
+            Text(caption)
+                .font(.system(size: 10))
+                .foregroundColor(ambient.lastError == nil ? .secondary : .orange)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var caption: LocalizedStringKey {
+        if let error = ambient.lastError, ambient.runningEffect == nil {
+            // The device's or the system's words, so not a translatable string.
+            return LocalizedStringKey(error)
+        }
+        if case .effect(_, let zones) = ambient.mode, zones > 1 {
+            return "Animating \(zones) sections separately. Stops when the app quits."
+        }
+        return "Animated from the app, so each section can differ. Stops when the app quits."
+    }
+}
+
+extension SegmentEffect {
+    /// Names and icons live here rather than in `YeelightKit`, which has no
+    /// view layer and no localization to draw on.
+    var displayName: LocalizedStringKey {
+        switch self {
+        case .sweep: return "Sweep"
+        case .rainbow: return "Rainbow"
+        case .pulse: return "Pulse"
+        case .police: return "Police"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .sweep: return "arrow.left.and.right"
+        case .rainbow: return "rainbow"
+        case .pulse: return "waveform.path.ecg"
+        case .police: return "light.beacon.max"
         }
     }
 }

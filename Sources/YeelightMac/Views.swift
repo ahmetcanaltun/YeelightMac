@@ -194,9 +194,11 @@ struct AmbientSection: View {
 
                 Spacer()
 
+                // Not `isRunning`: the same object also drives our own effects,
+                // and this switch must not read as on because one is playing.
                 Toggle("", isOn: Binding(
-                    get: { ambient.isRunning },
-                    set: { $0 ? ambient.start() : ambient.stop() }
+                    get: { ambient.isMatchingScreen },
+                    set: { $0 ? ambient.start(.screen) : ambient.stop() }
                 ))
                 .toggleStyle(.switch)
                 .controlSize(.mini)
@@ -415,6 +417,9 @@ struct PillButton: View {
 struct ScenePill: View {
     let name: LocalizedStringKey
     let icon: String
+    /// Filled in when this pill is the one currently running. Effects can be
+    /// switched between, so which is playing has to be visible.
+    var isActive = false
     let action: () -> Void
 
     var body: some View {
@@ -426,10 +431,11 @@ struct ScenePill: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(Color.primary.opacity(0.05))
+            .background(isActive ? Color.accentColor.opacity(0.25) : Color.primary.opacity(0.05))
             .clipShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 }
 

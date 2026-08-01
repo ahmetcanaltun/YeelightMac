@@ -439,6 +439,10 @@ final class LightController: ObservableObject {
     /// from here: one command instead of one per frame, so the 60-per-minute
     /// quota stops mattering and the flow survives the app quitting.
     func startEffect(_ flow: ColorFlow) {
+        // Two things writing colours to one light is the bug this project has
+        // already paid for, so handing the light to the device ends ours.
+        if ambient.runningEffect != nil { ambient.stop() }
+
         // Optimistic so the indicator responds at once; the device's own
         // `flowing` property corrects it on the next notification.
         state.isFlowing = true
@@ -462,6 +466,9 @@ final class LightController: ObservableObject {
     }
 
     func stopEffect() {
+        // Ours and the device's are both "an effect" to whoever is looking at
+        // the light, so one stop ends whichever is running.
+        if ambient.runningEffect != nil { ambient.stop() }
         state.isFlowing = false
         perform { try await $0.stopFlowOnAvailableEndpoint() }
     }
