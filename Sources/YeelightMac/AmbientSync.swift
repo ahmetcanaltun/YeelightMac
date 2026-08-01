@@ -30,11 +30,13 @@ private let logger = Logger(subsystem: "com.ahmetaltun.yeelightmac", category: "
 @MainActor
 final class AmbientSync: ObservableObject {
 
-    /// Where the colours come from.
+    /// Where the colours come from. Which effect is a separate, live-editable
+    /// setting rather than part of the source, so moving a slider changes the
+    /// animation without dropping the channel and starting again.
     enum Source: Equatable {
         case screen
         /// An animation generated here, a colour per section per frame.
-        case effect(SegmentEffect)
+        case effect
     }
 
     enum Mode: Equatable {
@@ -47,7 +49,7 @@ final class AmbientSync: ObservableObject {
         /// One colour, quota-limited; the device tweens between what we send.
         case paced
         /// An effect of ours is running, over `zones` sections.
-        case effect(SegmentEffect, zones: Int)
+        case effect(zones: Int)
     }
 
     @Published private(set) var isRunning = false
@@ -56,6 +58,19 @@ final class AmbientSync: ObservableObject {
     /// What is being asked for, which is known before the channel is open and
     /// therefore before ``mode``. The UI shows which effect is selected from it.
     @Published private(set) var source: Source = .screen
+
+    /// The effect and its settings, whether or not one is playing.
+    ///
+    /// Read by the running loop every frame, so speed, intensity and palette
+    /// can be moved while the light is animating — a slider that only took
+    /// effect on the next start would be untunable, since the thing being tuned
+    /// is what it looks like *now*.
+    ///
+    /// Survives quitting: nobody wants to find their settings again every
+    /// launch, and these are settings rather than state.
+    @Published var effect: SegmentEffect = EffectSettingsStore.load() {
+        didSet { EffectSettingsStore.save(effect) }
+    }
 
     /// Sampling cadence for each mode, and the transition the device is asked
     /// to make between two samples.
@@ -157,10 +172,19 @@ final class AmbientSync: ObservableObject {
     /// must not read as on because an effect happens to be running.
     var isMatchingScreen: Bool { isRunning && source == .screen }
 
-    /// The effect running now, if it is an effect rather than the screen.
-    var runningEffect: SegmentEffect? {
-        guard isRunning, case .effect(let effect) = source else { return nil }
-        return effect
+    /// Whether an effect of ours is playing, as opposed to nothing or the
+    /// screen.
+    var isPlayingEffect: Bool { isRunning && source == .effect }
+
+    /// Changes the settings. A playing effect picks them up on its next frame,
+    /// a stopped one keeps them for next time.
+    func retune(_ effect: SegmentEffect) {
+        self.effect = effect
+    }
+
+    func play(_ effect: SegmentEffect) {
+        self.effect = effect
+        if !isPlayingEffect { start(.effect) }
     }
 
     func toggle() { isMatchingScreen ? stop() : start(.screen) }
@@ -211,8 +235,8 @@ final class AmbientSync: ObservableObject {
             switch source {
             case .screen:
                 try await matchScreen(zones: zones, udp: udp, session: session, quotaFree: quotaFree)
-            case .effect(let effect):
-                try await run(effect, zones: zones, udp: udp, session: session, quotaFree: quotaFree)
+            case .effect:
+                try await runEffect(zones: zones, udp: udp, session: session, quotaFree: quotaFree)
             }
         } catch {
             if !(error is CancellationError), isCurrent { fail(with: error) }
@@ -268,19 +292,19 @@ final class AmbientSync: ObservableObject {
     /// The frame is a function of elapsed time rather than of how many frames
     /// have been sent, so a late frame corrects itself instead of the animation
     /// falling behind.
-    private func run(_ effect: SegmentEffect,
-                     zones: Int?,
-                     udp: YeelightUDPSession?,
-                     session: YeelightMusicSession?,
-                     quotaFree: Bool) async throws {
+    private func runEffect(zones: Int?,
+                           udp: YeelightUDPSession?,
+                           session: YeelightMusicSession?,
+                           quotaFree: Bool) async throws {
         guard quotaFree else { throw EffectError.needsFastChannel }
 
         let sections = zones ?? 1
-        mode = .effect(effect, zones: sections)
+        mode = .effect(zones: sections)
 
         let started = ContinuousClock.now
         while !Task.isCancelled {
             let elapsed = (ContinuousClock.now - started).seconds
+            // Read rather than captured, so retuning reaches the next frame.
             let colors = effect.colors(zones: sections, at: elapsed)
 
             if zones != nil {
@@ -355,6 +379,42 @@ final class AmbientSync: ObservableObject {
     private func fail(with error: Error) {
         lastError = error.localizedDescription
         logger.error("Ambient sync stopped: \(error.localizedDescription, privacy: .public)")
+    }
+}
+
+/// Remembers how the user last had an effect set up.
+///
+/// Deliberately not per device: these are a taste, not a property of a light,
+/// and having to retune after switching devices would be a strange thing to
+/// live with. Stored as four plain values rather than encoded, so a pattern or
+/// palette that disappears in a later version falls back to a default instead
+/// of failing to decode the rest.
+enum EffectSettingsStore {
+
+    private static let patternKey = "effect.pattern"
+    private static let paletteKey = "effect.palette"
+    private static let speedKey = "effect.speed"
+    private static let intensityKey = "effect.intensity"
+
+    static func load() -> SegmentEffect {
+        let defaults = UserDefaults.standard
+        let pattern = defaults.string(forKey: patternKey)
+            .flatMap(SegmentEffect.Pattern.init(rawValue:)) ?? .comet
+
+        return SegmentEffect(
+            pattern: pattern,
+            palette: defaults.string(forKey: paletteKey).flatMap(Palette.named),
+            speed: defaults.object(forKey: speedKey) as? Double,
+            intensity: defaults.object(forKey: intensityKey) as? Double
+        )
+    }
+
+    static func save(_ effect: SegmentEffect) {
+        let defaults = UserDefaults.standard
+        defaults.set(effect.pattern.rawValue, forKey: patternKey)
+        defaults.set(effect.palette.name, forKey: paletteKey)
+        defaults.set(effect.speed, forKey: speedKey)
+        defaults.set(effect.intensity, forKey: intensityKey)
     }
 }
 
