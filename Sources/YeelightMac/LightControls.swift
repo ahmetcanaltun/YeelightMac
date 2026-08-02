@@ -32,7 +32,7 @@ struct LightControls: View {
     @State private var showColorPicker = false
 
     var body: some View {
-        VStack(spacing: 24) {
+        VStack(spacing: Theme.Space.section) {
             ForEach(visibleSections) { section in
                 if section != visibleSections.first {
                     Divider().opacity(0.3)
@@ -104,14 +104,14 @@ struct LightControls: View {
     // MARK: - Sections
 
     private var mainLightSection: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: Theme.Space.large) {
             SectionHeader(title: "Display Light", isOn: Binding(
                 get: { controller.state.isOn },
                 set: { controller.setPower($0) }
             ))
 
-            VStack(spacing: 20) {
-                HStack(spacing: 12) {
+            VStack(spacing: Theme.Space.large) {
+                HStack(spacing: Theme.Space.medium) {
                     Image(systemName: "sun.min")
                         .foregroundColor(.secondary)
                         .accessibilityHidden(true)
@@ -126,19 +126,19 @@ struct LightControls: View {
                         .accessibilityHidden(true)
                 }
 
-                VStack(spacing: 12) {
-                    HStack(spacing: 12) {
-                        Text("2700K").font(.caption).foregroundColor(.secondary)
+                VStack(spacing: Theme.Space.medium) {
+                    HStack(spacing: Theme.Space.medium) {
+                        Text("2700K").role(.caption)
                         Slider(value: $colorTemp, in: 1700...6500, onEditingChanged: { editing in
                             isUserEditing = editing
                             if !editing { controller.setColorTemperature(Int(colorTemp)) }
                         })
                         .accessibilityLabel("Color temperature")
                         .accessibilityValue("\(Int(colorTemp)) Kelvin")
-                        Text("6500K").font(.caption).foregroundColor(.secondary)
+                        Text("6500K").role(.caption)
                     }
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: Theme.Space.small) {
                         PillButton(label: "Warm", isSelected: Int(colorTemp) == 2700) {
                             colorTemp = 2700; controller.setColorTemperature(2700)
                         }
@@ -154,18 +154,18 @@ struct LightControls: View {
                     }
                 }
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, Theme.Space.tight)
         }
     }
 
     private var ambilightSection: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: Theme.Space.large) {
             SectionHeader(title: "Ambilight", isOn: Binding(
                 get: { controller.state.backgroundIsOn },
                 set: { controller.setBackgroundPower($0) }
             ))
 
-            HStack(spacing: 12) {
+            HStack(spacing: Theme.Space.medium) {
                 Image(systemName: "sun.min")
                     .foregroundColor(.secondary)
                     .accessibilityHidden(true)
@@ -191,16 +191,16 @@ struct LightControls: View {
                     colorPicker
                 }
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, Theme.Space.tight)
         }
     }
 
     private var colorPicker: some View {
-        VStack(spacing: 16) {
-            Text("Color").font(.headline)
+        VStack(spacing: Theme.Space.large) {
+            Text("Color").role(.title)
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Hue").font(.caption).foregroundColor(.secondary)
+            VStack(alignment: .leading, spacing: Theme.Space.small) {
+                Text("Hue").role(.caption)
                 HueSlider(hue: $hue) {
                     controller.setBackgroundColor(
                         rgb: ColorConversion.rgb(hue: hue, saturation: saturation))
@@ -208,8 +208,8 @@ struct LightControls: View {
                 .frame(height: 28)
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Saturation").font(.caption).foregroundColor(.secondary)
+            VStack(alignment: .leading, spacing: Theme.Space.small) {
+                Text("Saturation").role(.caption)
                 SaturationSlider(hue: hue, saturation: $saturation) {
                     controller.setBackgroundColor(
                         rgb: ColorConversion.rgb(hue: hue, saturation: saturation))
@@ -217,10 +217,10 @@ struct LightControls: View {
                 .frame(height: 28)
             }
 
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: Theme.Radius.medium)
                 .fill(Color(hue: hue, saturation: saturation, brightness: 1))
                 .frame(height: 40)
-                .overlay(RoundedRectangle(cornerRadius: 8)
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.medium)
                     .strokeBorder(Color.primary.opacity(0.2), lineWidth: 1))
         }
         .padding()
@@ -228,12 +228,11 @@ struct LightControls: View {
     }
 
     private var presetsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("PRESETS")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundColor(.secondary)
+        VStack(alignment: .leading, spacing: Theme.Space.medium) {
+            SectionLabel("PRESETS")
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())],
+                      spacing: Theme.Space.medium) {
                 ForEach(Preset.all) { preset in
                     ScenePill(name: preset.name, icon: preset.icon) {
                         // The sliders take the preset's own values so they do not
@@ -254,27 +253,22 @@ struct LightControls: View {
 
     /// The device runs the countdown itself, so these survive quitting the app.
     private var sleepTimerSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("SLEEP TIMER")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(.secondary)
-                Spacer()
+        VStack(alignment: .leading, spacing: Theme.Space.medium) {
+            SectionLabel("SLEEP TIMER") {
                 // A timer set in a previous launch shows up here too: the
                 // remaining minutes are read back from the device, not tracked.
                 if let ends = controller.sleepTimerEnds {
-                    HStack(spacing: 4) {
+                    HStack(spacing: Theme.Space.tight) {
                         Image(systemName: "timer")
                         Text(ends, style: .timer).monospacedDigit()
                     }
-                    .font(.system(size: 11))
-                    .foregroundColor(.accentColor)
+                    .role(.caption, tint: .accentColor)
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("Time left on the sleep timer")
                 }
             }
 
-            HStack(spacing: 12) {
+            HStack(spacing: Theme.Space.medium) {
                 ForEach([15, 30, 60], id: \.self) { minutes in
                     // Interpolating into a LocalizedStringKey keys on "%lld min",
                     // which stays translatable.
@@ -287,16 +281,11 @@ struct LightControls: View {
     }
 
     private var effectsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("EFFECTS")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(.secondary)
-                Spacer()
+        VStack(alignment: .leading, spacing: Theme.Space.medium) {
+            SectionLabel("EFFECTS") {
                 if controller.isRunningEffect {
                     Label("Running", systemImage: "waveform")
-                        .font(.system(size: 10))
-                        .foregroundColor(.accentColor)
+                        .role(.caption, tint: .accentColor)
                 }
             }
 
@@ -307,13 +296,12 @@ struct LightControls: View {
                 LiveEffects(ambient: controller.ambient)
             }
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Theme.Space.small) {
                 if controller.ambient.canRunEffects {
-                    Text("ON THE LIGHT")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundColor(.secondary)
+                    SectionLabel("ON THE LIGHT")
                 }
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())],
+                          spacing: Theme.Space.medium) {
                     ForEach(DeviceEffect.allCases) { effect in
                         ScenePill(name: effect.displayName, icon: effect.icon) {
                             controller.startEffect(effect.flow)
@@ -325,8 +313,7 @@ struct LightControls: View {
                 }
                 if controller.ambient.canRunEffects {
                     Text("Runs on the light itself, so it keeps going after the app quits — but the whole light is one colour.")
-                        .font(.system(size: 10))
-                        .foregroundColor(.secondary)
+                        .role(.caption)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -345,12 +332,11 @@ struct LiveEffects: View {
     @ObservedObject var ambient: AmbientSync
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("LIVE")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundColor(.secondary)
+        VStack(alignment: .leading, spacing: Theme.Space.small) {
+            SectionLabel("LIVE")
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())],
+                      spacing: Theme.Space.medium) {
                 ForEach(SegmentEffect.Pattern.allCases, id: \.self) { pattern in
                     ScenePill(name: pattern.displayName,
                               icon: pattern.icon,
@@ -373,8 +359,7 @@ struct LiveEffects: View {
             knobs
 
             Text(caption)
-                .font(.system(size: 10))
-                .foregroundColor(ambient.lastError == nil ? .secondary : .orange)
+                .role(.caption, tint: ambient.lastError == nil ? nil : .orange)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -382,11 +367,10 @@ struct LiveEffects: View {
     /// The same two controls for every pattern, which is the point: there is no
     /// right speed for a comet in the abstract, only in a room.
     private var knobs: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 8) {
+        VStack(spacing: Theme.Space.small) {
+            HStack(spacing: Theme.Space.small) {
                 Text("Palette")
-                    .font(.system(size: 11))
-                    .foregroundColor(.secondary)
+                    .role(.caption)
                     .frame(width: 60, alignment: .leading)
                 Spacer()
                 Picker("", selection: paletteBinding) {
@@ -410,10 +394,9 @@ struct LiveEffects: View {
     }
 
     private func knob(_ label: LocalizedStringKey, value: Binding<Double>) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Theme.Space.small) {
             Text(label)
-                .font(.system(size: 11))
-                .foregroundColor(.secondary)
+                .role(.caption)
                 .frame(width: 60, alignment: .leading)
             Slider(value: value, in: 0...1)
                 .controlSize(.small)

@@ -186,14 +186,8 @@ struct AmbientSection: View {
     @ObservedObject var ambient: AmbientSync
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("SCREEN MATCH")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundColor(.secondary)
-
-                Spacer()
-
+        VStack(alignment: .leading, spacing: Theme.Space.medium) {
+            SectionLabel("SCREEN MATCH") {
                 // Not `isRunning`: the same object also drives our own effects,
                 // and this switch must not read as on because one is playing.
                 Toggle("", isOn: Binding(
@@ -208,8 +202,7 @@ struct AmbientSection: View {
 
             if let message = statusMessage {
                 Text(message)
-                    .font(.system(size: 11))
-                    .foregroundColor(ambient.lastError == nil ? .secondary : .orange)
+                    .role(.caption, tint: ambient.lastError == nil ? nil : .orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -244,7 +237,7 @@ struct SectionHeader: View {
 
     var body: some View {
         HStack {
-            Text(title).font(.headline)
+            Text(title).role(.title)
             Spacer()
             Toggle("", isOn: $isOn)
                 .toggleStyle(.switch)
@@ -259,7 +252,7 @@ struct StatusDot: View {
     var body: some View {
         Circle()
             .fill(color)
-            .frame(width: 8, height: 8)
+            .frame(width: Theme.Space.small, height: Theme.Space.small)
     }
 
     private var color: Color {
@@ -281,18 +274,17 @@ struct ErrorBanner: View {
     let message: String
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Theme.Space.small) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundColor(.orange)
             Text(message)
-                .font(.system(size: 11))
-                .foregroundColor(.secondary)
+                .role(.caption)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-        .padding(8)
+        .padding(Theme.Space.small)
         .background(Color.orange.opacity(0.12))
-        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small))
     }
 }
 
@@ -403,11 +395,10 @@ struct PillButton: View {
     var body: some View {
         Button(action: action) {
             Text(label)
-                .font(.system(size: 11, weight: .medium))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(isSelected ? Color.accentColor : Color.primary.opacity(0.1))
-                .foregroundColor(isSelected ? .white : .primary)
+                .role(.caption, tint: isSelected ? .white : .primary)
+                .padding(.horizontal, Theme.Space.medium)
+                .padding(.vertical, Theme.Space.tight)
+                .background(isSelected ? Color.accentColor : Theme.Fill.strong)
                 .clipShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -424,15 +415,16 @@ struct ScenePill: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 8) {
-                Image(systemName: icon).font(.system(size: 12))
-                Text(name).font(.system(size: 12))
-                Spacer()
+            HStack(spacing: Theme.Space.small) {
+                Image(systemName: icon)
+                Text(name)
+                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(isActive ? Color.accentColor.opacity(0.25) : Color.primary.opacity(0.05))
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .role(.body)
+            .padding(.horizontal, Theme.Space.medium)
+            .padding(.vertical, Theme.Space.small)
+            .background(isActive ? Color.accentColor.opacity(0.25) : Theme.Fill.plain)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.medium))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isActive ? .isSelected : [])
