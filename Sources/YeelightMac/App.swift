@@ -55,25 +55,29 @@ private struct ConnectedMenuBarLabel: View {
 @main
 struct YeelightMacApp: App {
     @StateObject private var appViewModel = AppViewModel()
-    @StateObject private var popoverSettings = PopoverSettings()
-    @StateObject private var router = WindowRouter()
+    @StateObject private var settings = AppSettings.shared
+    @StateObject private var router = PanelRouter()
 
     var body: some Scene {
-        // The desktop window is the full surface; the popover is the quick one.
+        // Both scenes are the same panel. The window exists for people who would
+        // rather not hold a popover open, not because it can do more.
         Window("YeelightMac", id: MainWindow.id) {
             MainWindowView()
                 .environmentObject(appViewModel)
-                .environmentObject(popoverSettings)
+                .environmentObject(settings)
                 .environmentObject(router)
         }
+        // The panel has one width and sizes its own height, so a resizable
+        // window would only ever be a panel with empty space beside it.
+        .windowResizability(.contentSize)
         .commands {
             CommandGroup(replacing: .newItem) {} // nothing to create
         }
 
         MenuBarExtra {
-            PopoverView()
+            PanelView(isPopover: true)
                 .environmentObject(appViewModel)
-                .environmentObject(popoverSettings)
+                .environmentObject(settings)
                 .environmentObject(router)
         } label: {
             MenuBarLabel(controller: appViewModel.controller)

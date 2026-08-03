@@ -1,0 +1,448 @@
+//
+//  Panel.swift
+//  YeelightMac
+//
+
+import SwiftUI
+import YeelightKit
+
+/// The panel's fixed metrics.
+///
+/// One width for both places it appears. The window used to be 880 points wide
+/// with a sidebar, which is a document application's shape — this controls two
+/// lamps, and at that size it read as an empty room with a slider in it.
+enum Panel {
+    static let width: CGFloat = 380
+    /// The controls scroll between these. The floor stops a popover with one
+    /// short section from collapsing to nothing; the ceiling stops a long device
+    /// from producing a panel taller than the screen it hangs from.
+    static let minBodyHeight: CGFloat = 240
+    static let maxBodyHeight: CGFloat = 460
+}
+
+/// Where the panel currently is.
+///
+/// Shared rather than private to each copy, so the menu bar panel and the window
+/// are the same panel in the sense that matters: opening Devices in one is not
+/// undone by the other still sitting on Light.
+@MainActor
+final class PanelRouter: ObservableObject {
+
+    /// The places you go and come back from. `nil` is the light itself, which is
+    /// where the app lives.
+    enum Page: Hashable { case devices, log, settings }
+
+    @Published var tab: PanelTab = .light
+    @Published var page: Page?
+
+    var title: LocalizedStringKey {
+        switch page {
+        case .devices: "Devices"
+        case .log: "Log"
+        case .settings: "Settings"
+        case nil: ""
+        }
+    }
+}
+
+/// The whole interface: header, the light, two tabs, footer.
+///
+/// The same view is the menu bar popover and the window. `isPopover` only
+/// changes what the gear offers, because "open the window" is not an action the
+/// window has.
+struct PanelView: View {
+    @EnvironmentObject var vm: AppViewModel
+    @EnvironmentObject var router: PanelRouter
+    @EnvironmentObject var settings: AppSettings
+    @Environment(\.openWindow) private var openWindow
+
+    var isPopover = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            PanelHeader(controller: vm.controller,
+                        devices: vm.devices,
+                        onSelect: vm.select,
+                        isPopover: isPopover,
+                        onOpenWindow: openMainWindow)
+            Divider()
+            page
+            Divider()
+            PanelFooter(controller: vm.controller)
+        }
+        .frame(width: Panel.width)
+        .background(.ultraThinMaterial)
+        .onDisappear(perform: panelClosed)
+    }
+
+    @ViewBuilder
+    private var page: some View {
+        switch router.page {
+        case .devices:
+            SubPage(title: router.title) { DevicesPage() }
+        case .log:
+            SubPage(title: router.title) { LogPage() }
+        case .settings:
+            SubPage(title: router.title) { SettingsPage() }
+        case nil:
+            if let controller = vm.controller {
+                // Rebuild cleanly on device switch rather than animating one
+                // light's state into another's.
+                ControlsPage(controller: controller, tab: $router.tab)
+                    .id(controller.device.id)
+            } else {
+                SearchingPage()
+            }
+        }
+    }
+
+    private func openMainWindow() {
+        NSApp.activate(ignoringOtherApps: true)
+        openWindow(id: MainWindow.id)
+    }
+
+    /// Only ours are stopped. A colour flow was handed to the device and is no
+    /// longer the app's to end — it survives quitting, which is the reason it
+    /// was handed over.
+    private func panelClosed() {
+        guard !settings.keepEffectsWhenPanelCloses,
+              let ambient = vm.controller?.ambient,
+              ambient.isPlayingEffect else { return }
+        ambient.stop()
+    }
+}
+
+// MARK: - Header
+
+private struct PanelHeader: View {
+    let controller: LightController?
+    let devices: [YeelightDevice]
+    let onSelect: (YeelightDevice) -> Void
+    let isPopover: Bool
+    let onOpenWindow: () -> Void
+
+    @EnvironmentObject var vm: AppViewModel
+    @EnvironmentObject var router: PanelRouter
+
+    var body: some View {
+        HStack(spacing: Theme.Space.small) {
+            if let controller {
+                DeviceMenu(controller: controller, devices: devices, onSelect: onSelect)
+            } else {
+                Text("No light").role(.body)
+            }
+
+            Spacer(minLength: 0)
+
+            if let controller {
+                StatusDot(status: controller.status)
+                    .accessibilityLabel("Connection status: \(controller.status.localizedDescription)")
+            }
+
+            gear
+        }
+        .padding(.horizontal, Theme.Space.large)
+        .padding(.vertical, Theme.Space.medium)
+    }
+
+    /// Everything that is not about the light in front of you.
+    private var gear: some View {
+        Menu {
+            Button("Devices…") { router.page = .devices }
+            Button("Log…") { router.page = .log }
+            Button("Settings…") { router.page = .settings }
+            Divider()
+            Button("Refresh") { vm.controller?.refreshState() }
+            if isPopover {
+                Button("Open Window") { onOpenWindow() }
+            }
+            Divider()
+            Button("Quit") { NSApplication.shared.terminate(nil) }
+        } label: {
+            Image(systemName: "gearshape")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("More")
+    }
+}
+
+/// The device picker.
+///
+/// Takes an `@ObservedObject` deliberately. `LightController` is nested inside
+/// `AppViewModel`, so a header that reached through the view model would show
+/// whatever was true the last time *the view model* changed — which is how the
+/// panel once ended up displaying "connecting" beside a connected device.
+private struct DeviceMenu: View {
+    @ObservedObject var controller: LightController
+    let devices: [YeelightDevice]
+    let onSelect: (YeelightDevice) -> Void
+
+    var body: some View {
+        Menu {
+            ForEach(devices) { device in
+                Button { onSelect(device) } label: {
+                    if device.id == controller.device.id {
+                        Label(device.displayName, systemImage: "checkmark")
+                    } else {
+                        Text(device.displayName)
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: Theme.Space.tight) {
+                Image(systemName: "lightbulb.fill").accessibilityHidden(true)
+                Text(controller.device.displayName)
+                Image(systemName: "chevron.down")
+                    .role(.caption)
+                    .accessibilityHidden(true)
+            }
+            .role(.body)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Select device")
+    }
+}
+
+// MARK: - Footer
+
+private struct PanelFooter: View {
+    let controller: LightController?
+
+    var body: some View {
+        HStack {
+            if let controller {
+                FooterLine(controller: controller)
+            } else {
+                Text("Nothing connected").role(.caption)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Theme.Space.large)
+        .padding(.vertical, Theme.Space.small)
+        .background(Theme.Fill.plain)
+    }
+}
+
+private struct FooterLine: View {
+    @ObservedObject var controller: LightController
+
+    var body: some View {
+        // A `String`, so it is *not* run through localization: it is assembled
+        // from a device name, an already-localized status, and numbers.
+        Text(line)
+            .role(.caption)
+            .accessibilityElement()
+            .accessibilityLabel(line)
+    }
+
+    private var line: String {
+        var parts = [controller.device.displayName, controller.status.localizedDescription]
+        if controller.stateLoaded {
+            if controller.state.isOn {
+                parts.append("\(controller.state.brightness)%")
+                parts.append("\(controller.state.colorTemperature) K")
+            } else {
+                parts.append(String(localized: "Off"))
+            }
+        }
+        return parts.joined(separator: " · ")
+    }
+}
+
+// MARK: - The light
+
+/// The controls, under a drawing of the light they are driving.
+private struct ControlsPage: View {
+    @ObservedObject var controller: LightController
+    @Binding var tab: PanelTab
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if isReady {
+                LightLine(controller: controller, ambient: controller.ambient)
+                    .padding(.horizontal, Theme.Space.large)
+                    .padding(.top, Theme.Space.medium)
+
+                Picker("", selection: $tab) {
+                    ForEach(PanelTab.allCases) { tab in
+                        Text(tab.title).tag(tab)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .padding(.horizontal, Theme.Space.large)
+                .padding(.vertical, Theme.Space.medium)
+            }
+
+            content
+        }
+    }
+
+    private var isReady: Bool {
+        controller.status == .connected && controller.stateLoaded
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch controller.status {
+        case .connected where controller.stateLoaded:
+            ScrollView {
+                VStack(spacing: Theme.Space.large) {
+                    if let error = controller.lastError {
+                        ErrorBanner(message: error)
+                    }
+                    LightControls(controller: controller, sections: tab.sections)
+                }
+                .padding(.horizontal, Theme.Space.large)
+                .padding(.bottom, Theme.Space.large)
+            }
+            // A `ScrollView` is flexible vertically and the popover sizes itself
+            // to its content, so without a bound of its own it resolves to zero
+            // height and the panel comes up empty.
+            .frame(minHeight: Panel.minBodyHeight, maxHeight: Panel.maxBodyHeight)
+
+        case .connected, .connecting, .reconnecting:
+            PanelMessage {
+                ProgressView()
+                Text(loadingMessage).role(.body)
+                Button("Refresh") { controller.refreshState() }
+                    .buttonStyle(.bordered)
+            }
+
+        case .error, .disconnected:
+            PanelMessage {
+                Image(systemName: "exclamationmark.triangle")
+                    .font(.system(size: 28))
+                    .foregroundColor(.orange)
+                Text(controller.lastError ?? String(localized: "Not connected"))
+                    .role(.body)
+                    .multilineTextAlignment(.center)
+                Button("Retry") { controller.connect() }
+                    .buttonStyle(.bordered)
+            }
+        }
+    }
+
+    private var loadingMessage: LocalizedStringKey {
+        switch controller.status {
+        case .connecting: "Connecting…"
+        case .reconnecting: "Connection dropped. Reconnecting…"
+        default: "Loading state…"
+        }
+    }
+}
+
+/// The light, drawn from whatever is actually driving it.
+///
+/// Order matters: a running effect or screen match is the truth about what the
+/// light looks like right now, and the device's own reported colour is a
+/// second-hand description of a bar that is currently three colours.
+private struct LightLine: View {
+    @ObservedObject var controller: LightController
+    @ObservedObject var ambient: AmbientSync
+
+    var body: some View {
+        LightPreview(colors: colors, brightness: brightness)
+    }
+
+    private var colors: [Color] {
+        if ambient.isRunning, !ambient.previewColors.isEmpty {
+            return ambient.previewColors.map(Color.init(packedRGB:))
+        }
+        if controller.state.backgroundIsOn, let rgb = controller.state.backgroundRGB {
+            return [Color(packedRGB: rgb)]
+        }
+        // White stands in for the main light's colour temperature. Turning
+        // Kelvin into a colour is a conversion the app does not have yet; it
+        // arrives with daylight tracking, and this line gets it for free.
+        return [.white]
+    }
+
+    private var brightness: Double {
+        if controller.state.isOn { return Double(controller.state.brightness) / 100 }
+        if controller.state.backgroundIsOn {
+            return Double(controller.state.backgroundBrightness) / 100
+        }
+        return 0
+    }
+}
+
+// MARK: - Sub-pages
+
+/// A page you came from somewhere, with the way back.
+private struct SubPage<Content: View>: View {
+    let title: LocalizedStringKey
+    @ViewBuilder let content: () -> Content
+
+    @EnvironmentObject var router: PanelRouter
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: Theme.Space.small) {
+                Button { router.page = nil } label: {
+                    Image(systemName: "chevron.left")
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Back")
+
+                Text(title).role(.title)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Theme.Space.large)
+            .padding(.vertical, Theme.Space.small)
+
+            Divider()
+
+            content()
+                .frame(minHeight: Panel.minBodyHeight, maxHeight: Panel.maxBodyHeight)
+        }
+    }
+}
+
+/// Before any device has answered.
+private struct SearchingPage: View {
+    @EnvironmentObject var vm: AppViewModel
+    @EnvironmentObject var router: PanelRouter
+
+    var body: some View {
+        PanelMessage {
+            if vm.isSearching {
+                ProgressView()
+                    .accessibilityLabel("Searching for devices")
+                Text("Searching…").role(.body)
+            } else {
+                Image(systemName: "lightbulb.slash")
+                    .font(.system(size: 28))
+                    .foregroundColor(.secondary)
+                Text("No lights found").role(.body)
+                Text("Lights appear here as they answer discovery. One that discovery cannot reach can be added by IP.")
+                    .role(.caption)
+                    .multilineTextAlignment(.center)
+            }
+
+            HStack(spacing: Theme.Space.small) {
+                Button("Search again") { vm.rescan() }
+                    .buttonStyle(.bordered)
+                Button("Add by IP") { router.page = .devices }
+                    .buttonStyle(.bordered)
+            }
+        }
+    }
+}
+
+/// The panel's one empty-state layout: a stack of things, centred, at a height
+/// that does not make the window jump as it changes.
+struct PanelMessage<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(spacing: Theme.Space.medium) { content() }
+            .padding(.horizontal, Theme.Space.large)
+            .frame(maxWidth: .infinity)
+            .frame(height: Panel.minBodyHeight)
+    }
+}

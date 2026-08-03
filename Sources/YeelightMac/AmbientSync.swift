@@ -55,6 +55,15 @@ final class AmbientSync: ObservableObject {
     @Published private(set) var isRunning = false
     @Published private(set) var mode: Mode?
     @Published private(set) var lastError: String?
+
+    /// The colours last sent to the light, so the panel can draw what is
+    /// actually on the wall.
+    ///
+    /// Throttled rather than published per frame: the streaming paths send
+    /// sixteen times a second and this drives a four-pixel line, so republishing
+    /// every frame would rebuild the panel at the sampler's rate for a change
+    /// nobody can see.
+    @Published private(set) var previewColors: [Int] = []
     /// What is being asked for, which is known before the channel is open and
     /// therefore before ``mode``. The UI shows which effect is selected from it.
     @Published private(set) var source: Source = .screen
@@ -157,6 +166,10 @@ final class AmbientSync: ObservableObject {
         sampler.stop()
         isRunning = false
         mode = nil
+        // The preview falls back to the light's own reported state, which is
+        // what it now is again.
+        previewColors = []
+        lastPreview = nil
 
         if let session {
             self.session = nil
@@ -267,6 +280,7 @@ final class AmbientSync: ObservableObject {
 
         for await color in colors {
             guard !Task.isCancelled else { break }
+            preview(zones != nil && !color.zones.isEmpty ? color.zones : [color.rgb])
             if zones != nil, !color.zones.isEmpty {
                 try await send(color.zones, udp: udp, session: session)
             } else if let udp {
@@ -306,6 +320,7 @@ final class AmbientSync: ObservableObject {
             let elapsed = (ContinuousClock.now - started).seconds
             // Read rather than captured, so retuning reaches the next frame.
             let colors = effect.colors(zones: sections, at: elapsed)
+            preview(colors)
 
             if zones != nil {
                 try await send(colors, udp: udp, session: session)
@@ -316,6 +331,19 @@ final class AmbientSync: ObservableObject {
             }
             try await Task.sleep(for: Self.musicInterval)
         }
+    }
+
+    /// How often the preview line is allowed to change. Five times a second is
+    /// past the point where a strip of pixels reads as smooth.
+    private static let previewInterval = Duration.milliseconds(200)
+    private var lastPreview: ContinuousClock.Instant?
+
+    /// Records a frame for the panel, at most once per ``previewInterval``.
+    private func preview(_ colors: [Int]) {
+        let now = ContinuousClock.now
+        if let lastPreview, now - lastPreview < Self.previewInterval { return }
+        lastPreview = now
+        previewColors = colors
     }
 
     /// One frame of section colours, over whichever channel is open.

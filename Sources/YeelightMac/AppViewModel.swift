@@ -45,7 +45,8 @@ final class AppViewModel: ObservableObject {
         loadSavedDevices()
 
         let saved = UserDefaults.standard.string(forKey: lastDeviceIPKey)
-        if let device = devices.first(where: { $0.host == saved }) ?? devices.first {
+        if AppSettings.shared.connectOnLaunch,
+           let device = devices.first(where: { $0.host == saved }) ?? devices.first {
             select(device)
         }
 
@@ -109,7 +110,10 @@ final class AppViewModel: ObservableObject {
         if isSearching { isSearching = false }
         if changed { saveDevices() }
 
-        if selectedDevice == nil, let first = devices.first {
+        // Only picks a device on its own when the user has asked it to. Off, the
+        // app waits: connecting to a light is not a free act — it takes one of
+        // the four slots the device has.
+        if AppSettings.shared.connectOnLaunch, selectedDevice == nil, let first = devices.first {
             let saved = UserDefaults.standard.string(forKey: lastDeviceIPKey)
             select(devices.first { $0.host == saved } ?? first)
         }

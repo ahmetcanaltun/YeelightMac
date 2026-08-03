@@ -5,35 +5,50 @@
 
 import SwiftUI
 
-/// Preferences, as a tab of the main window rather than a window of its own.
+/// Preferences, as a sub-page of the panel.
 ///
-/// Devices are not here — they have their own tab, and two lists of the same
-/// thing is one too many.
-struct SettingsTab: View {
-    @EnvironmentObject var settings: PopoverSettings
+/// Three switches, each with a line saying what it costs. Devices are not here:
+/// they have their own page, and two lists of the same thing is one too many.
+struct SettingsPage: View {
+    @EnvironmentObject var settings: AppSettings
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Menu bar popover")
-                    .font(.headline)
-                Text("Choose what the popover shows. This window always shows everything, and a section your device does not support stays hidden either way.")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Space.large) {
+                setting("Open at login",
+                        note: "Start the app with the Mac, so the light is controllable before you go looking for it.",
+                        isOn: $settings.launchAtLogin)
 
-            List {
-                ForEach(ControlSection.allCases) { section in
-                    Toggle(isOn: settings.binding(for: section)) {
-                        Label(section.title, systemImage: section.icon)
-                    }
-                    .toggleStyle(.switch)
+                if let error = settings.launchAtLoginError {
+                    ErrorBanner(message: error)
                 }
-            }
 
-            Spacer(minLength: 0)
+                setting("Connect on launch",
+                        note: "Reconnect to the light you used last. Without this the app waits until you pick one.",
+                        isOn: $settings.connectOnLaunch)
+
+                setting("Keep effects running",
+                        note: "Effects generated here keep playing after the panel closes. Effects handed to the light itself always do — they outlive the app.",
+                        isOn: $settings.keepEffectsWhenPanelCloses)
+            }
+            .padding(Theme.Space.large)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .onAppear { settings.refreshLaunchAtLogin() }
+    }
+
+    private func setting(_ title: LocalizedStringKey,
+                         note: LocalizedStringKey,
+                         isOn: Binding<Bool>) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.tight) {
+            Toggle(isOn: isOn) {
+                Text(title).role(.body)
+            }
+            .toggleStyle(.switch)
+            .controlSize(.small)
+
+            Text(note)
+                .role(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
