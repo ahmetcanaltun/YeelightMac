@@ -405,22 +405,31 @@ struct PillButton: View {
     }
 }
 
-struct ScenePill: View {
+/// One tappable thing to apply: a preset, a timer, an effect.
+///
+/// The `preview` slot is what an effect pill puts under its name — a strip of
+/// the colours it will actually produce. Optional rather than always present
+/// because a preset or a sleep timer has nothing to animate.
+struct ScenePill<Preview: View>: View {
     let name: LocalizedStringKey
     let icon: String
     /// Filled in when this pill is the one currently running. Effects can be
     /// switched between, so which is playing has to be visible.
     var isActive = false
     let action: () -> Void
+    @ViewBuilder var preview: () -> Preview
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: Theme.Space.small) {
-                Image(systemName: icon)
-                Text(name)
-                Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: Theme.Space.small) {
+                HStack(spacing: Theme.Space.small) {
+                    Image(systemName: icon)
+                    Text(name)
+                    Spacer(minLength: 0)
+                }
+                .role(.body)
+                preview()
             }
-            .role(.body)
             .padding(.horizontal, Theme.Space.medium)
             .padding(.vertical, Theme.Space.small)
             .background(isActive ? Color.accentColor.opacity(0.25) : Theme.Fill.plain)
@@ -428,6 +437,16 @@ struct ScenePill: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+}
+
+extension ScenePill where Preview == EmptyView {
+    init(name: LocalizedStringKey,
+         icon: String,
+         isActive: Bool = false,
+         action: @escaping () -> Void) {
+        self.init(name: name, icon: icon, isActive: isActive,
+                  action: action, preview: { EmptyView() })
     }
 }
 

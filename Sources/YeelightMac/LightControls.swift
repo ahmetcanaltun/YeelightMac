@@ -340,18 +340,27 @@ struct LiveEffects: View {
                 ForEach(SegmentEffect.Pattern.allCases, id: \.self) { pattern in
                     ScenePill(name: pattern.displayName,
                               icon: pattern.icon,
-                              isActive: isPlaying(pattern)) {
-                        // Tapping the playing pattern stops it, so the section
-                        // needs no separate stop button.
-                        if isPlaying(pattern) {
-                            ambient.stop()
-                        } else {
-                            // Each pattern brings its own defaults rather than
-                            // inheriting the last one's: a plasma's minute-long
-                            // cycle is not a comet, and arriving at a pattern
-                            // that looks broken teaches nothing about it.
-                            ambient.play(SegmentEffect(pattern: pattern))
-                        }
+                              isActive: isPlaying(pattern),
+                              action: {
+                                  // Tapping the playing pattern stops it, so the
+                                  // section needs no separate stop button.
+                                  if isPlaying(pattern) {
+                                      ambient.stop()
+                                  } else {
+                                      // Each pattern brings its own defaults rather
+                                      // than inheriting the last one's: a plasma's
+                                      // minute-long cycle is not a comet, and
+                                      // arriving at a pattern that looks broken
+                                      // teaches nothing about it.
+                                      ambient.play(SegmentEffect(pattern: pattern))
+                                  }
+                              }) {
+                        // The playing pattern previews with the settings it is
+                        // playing at, so moving a knob shows up here as well as
+                        // on the wall.
+                        EffectPreview(effect: isPlaying(pattern) ? ambient.effect
+                                                                : SegmentEffect(pattern: pattern),
+                                      zones: zones)
                     }
                 }
             }
@@ -406,6 +415,14 @@ struct LiveEffects: View {
 
     private func isPlaying(_ pattern: SegmentEffect.Pattern) -> Bool {
         ambient.isPlayingEffect && ambient.effect.pattern == pattern
+    }
+
+    /// How many sections the previews are drawn with.
+    ///
+    /// The device's own count where we have it, so a three-section bar previews
+    /// as three. `EffectPreview`'s own fallback covers the rest.
+    private var zones: Int {
+        ProductFacts.segmentCount(of: ambient.device) ?? 3
     }
 
     // Retuning rather than restarting: the light keeps animating while a slider
