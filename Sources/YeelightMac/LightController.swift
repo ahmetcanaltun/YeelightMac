@@ -386,6 +386,9 @@ final class LightController: ObservableObject {
     /// explicitly instead of fired in parallel.
     func apply(_ preset: Preset) {
         stopEffect()
+        // A preset with section colours is a third writer of `set_segment_rgb`,
+        // so screen matching has to go too — `stopEffect` only ends an effect.
+        if preset.segments != nil, ambient.isRunning { ambient.stop() }
 
         state.isOn = true
         state.brightness = preset.main.brightness
@@ -399,18 +402,45 @@ final class LightController: ObservableObject {
             state.backgroundBrightness = scene.brightness
             if case .color(let rgb, _) = scene { state.backgroundRGB = rgb }
         }
+        if let segments = preset.segments, !segments.isEmpty {
+            state.segmentColors = segments
+            // Matches what the commands below actually do to the light.
+            if device.colorMethod == .backgroundSetRGB {
+                state.backgroundIsOn = true
+                hold(.backgroundIsOn)
+            }
+        }
         publishToWidget()
 
         let device = self.device
+        let segments = preset.segments
         perform { connection in
             try await Self.apply(preset.main, to: .main, on: connection, device: device)
 
-            guard device.hasBackgroundLight else { return }
-            switch preset.background {
-            case .off:
-                try await connection.setBackgroundPower(false)
-            case .scene(let scene):
-                try await Self.apply(scene, to: .background, on: connection, device: device)
+            if device.hasBackgroundLight {
+                switch preset.background {
+                case .off:
+                    try await connection.setBackgroundPower(false)
+                case .scene(let scene):
+                    try await Self.apply(scene, to: .background, on: connection, device: device)
+                }
+            }
+
+            // Two commands, in this order, on purpose: nothing carries a scene
+            // and section colours together, and colour sent to a light that is
+            // still off is rejected. The `await` above is what makes the light
+            // on by the time this arrives.
+            if let segments, !segments.isEmpty, ProductFacts.segmentCount(of: device) != nil {
+                // The endpoint carrying colour is powered on again here even
+                // though the scene above already did it: a preset whose
+                // background is off would otherwise have just switched off the
+                // very endpoint these colours are for.
+                if device.colorMethod == .backgroundSetRGB {
+                    try await connection.setBackgroundPower(true)
+                } else {
+                    try await connection.setPower(true)
+                }
+                try await connection.setSegmentColors(segments)
             }
         }
     }

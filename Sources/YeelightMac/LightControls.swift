@@ -39,6 +39,12 @@ struct LightControls: View {
     @State private var segmentHue: Double = 0
     @State private var segmentSaturation: Double = 1
 
+    @EnvironmentObject private var presets: PresetStore
+    @State private var isNaming = false
+    @State private var presetName = ""
+    /// The preset being renamed, or `nil` when the field is naming a new one.
+    @State private var renaming: Preset?
+
     var body: some View {
         VStack(spacing: Theme.Space.section) {
             ForEach(visibleSections) { section in
@@ -345,22 +351,83 @@ struct LightControls: View {
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())],
                       spacing: Theme.Space.medium) {
-                ForEach(Preset.all) { preset in
-                    ScenePill(name: preset.name, icon: preset.icon) {
-                        // The sliders take the preset's own values so they do not
-                        // snap back while the device catches up.
-                        brightness = Double(preset.main.brightness)
-                        if let kelvin = preset.main.colorTemperature {
-                            colorTemp = Double(kelvin)
+                ForEach(presets.all) { preset in
+                    ScenePill(name: preset.displayName, icon: preset.icon) {
+                        apply(preset)
+                    }
+                    .contextMenu {
+                        // Only the user's. Removing a built-in would leave no
+                        // way of getting it back.
+                        if !preset.isBuiltIn {
+                            Button("Rename") { startRenaming(preset) }
+                            Button(role: .destructive) { presets.remove(preset) } label: {
+                                Text("Delete")
+                            }
                         }
-                        if case .scene(let scene) = preset.background {
-                            bgBrightness = Double(scene.brightness)
-                        }
-                        controller.apply(preset)
                     }
                 }
+
+                ScenePill(name: "Save current…", icon: "plus") {
+                    presetName = ""
+                    renaming = nil
+                    isNaming = true
+                }
             }
+
+            if isNaming { nameField }
         }
+    }
+
+    /// Naming happens in place rather than in a sheet: this panel can be a menu
+    /// bar popover, and a modal thrown from one takes the popover with it.
+    private var nameField: some View {
+        HStack(spacing: Theme.Space.small) {
+            TextField("Preset name", text: $presetName)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit(commitName)
+            Button("Save", action: commitName)
+                .disabled(presetName.trimmingCharacters(in: .whitespaces).isEmpty)
+            Button("Cancel") { isNaming = false }
+                .buttonStyle(.plain)
+                .role(.caption)
+        }
+    }
+
+    private func apply(_ preset: Preset) {
+        // The sliders take the preset's own values so they do not snap back
+        // while the device catches up.
+        brightness = Double(preset.main.brightness)
+        if let kelvin = preset.main.colorTemperature {
+            colorTemp = Double(kelvin)
+        }
+        if case .scene(let scene) = preset.background {
+            bgBrightness = Double(scene.brightness)
+        }
+        controller.apply(preset)
+    }
+
+    private func startRenaming(_ preset: Preset) {
+        renaming = preset
+        presetName = preset.name
+        isNaming = true
+    }
+
+    private func commitName() {
+        let name = presetName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+
+        if let renaming {
+            presets.rename(renaming, to: name)
+        } else {
+            // Everything the light is doing right now, including the sections —
+            // which is the reason this exists rather than a list of four.
+            presets.add(Preset.capturing(controller.state,
+                                         segmentCount: controller.segmentCount,
+                                         name: name))
+        }
+        isNaming = false
+        renaming = nil
+        presetName = ""
     }
 
     /// The device runs the countdown itself, so these survive quitting the app.
