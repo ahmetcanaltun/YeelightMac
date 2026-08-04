@@ -211,6 +211,7 @@ final class DaylightTracker: ObservableObject {
         pausedByHand = true
         lastSentKelvin = nil
         activity = .pausedByHand
+        logger.info("Daylight stood down: the colour was set by hand")
     }
 
     func lightSwitchedOn() {

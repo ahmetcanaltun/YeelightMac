@@ -173,27 +173,22 @@ private struct PanelHeader: View {
     }
 }
 
-/// A sun in the header while the day is driving the light.
+/// A sun in the header while the day is driving the light — and only then.
 ///
-/// Filled and tinted only when it is actually applying something; hollow and
-/// grey while it is waiting for the light to come on or for an effect to
-/// finish. The difference is the whole point — a symbol that means "switched
-/// on somewhere in Settings" would answer the wrong question.
+/// It used to stay on in a hollow, grey form while the tracker was waiting or
+/// had stood down, which reads as "still on" at eleven points: the first thing
+/// reported about it was a symbol that would not go away after taking the
+/// colour over by hand. So it is now binary and means one thing: the day is
+/// setting this light right now. Why it is *not*, which is a longer answer,
+/// belongs to the Daylight section where there is room for a sentence.
 private struct DaylightIndicator: View {
     @ObservedObject var tracker: DaylightTracker
 
     var body: some View {
-        switch tracker.activity {
-        case .off:
-            EmptyView()
-        case .tracking:
+        if tracker.activity == .tracking {
             Image(systemName: "sun.horizon.fill")
                 .role(.caption, tint: .accentColor)
                 .accessibilityLabel("Following the time of day")
-        case .disconnected, .waitingForAnotherSource, .waitingForTheLight, .pausedByHand:
-            Image(systemName: "sun.horizon")
-                .role(.caption)
-                .accessibilityLabel("Following the time of day, waiting")
         }
     }
 }
