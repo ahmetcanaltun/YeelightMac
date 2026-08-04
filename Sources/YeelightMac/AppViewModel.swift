@@ -65,6 +65,7 @@ final class AppViewModel: ObservableObject {
         isSearching = devices.isEmpty
         startDiscoveryLoop()
         observeWidgetIntents()
+        observeSleep()
     }
 
     deinit {
@@ -259,6 +260,65 @@ final class AppViewModel: ObservableObject {
     private func saveDevices() {
         guard let data = try? JSONEncoder().encode(devices) else { return }
         UserDefaults.standard.set(data, forKey: savedDevicesKey)
+    }
+
+    // MARK: - Sleep
+
+    /// What was on when the Mac went to sleep, so waking restores that and not
+    /// more. A light deliberately left off must not come on because the Mac did.
+    private struct WasOn {
+        let main: Bool
+        let background: Bool
+    }
+
+    private var sleepWatcher: SleepWatcher?
+    private var wasOnBeforeSleep: WasOn?
+
+    /// How long to wait after waking before speaking to the light.
+    ///
+    /// The connection does not survive a sleep, and the Wi-Fi interface is
+    /// usually still coming back when `didWake` arrives. Commands sent into that
+    /// gap fail, and the reconnect they race is the one that would have carried
+    /// them.
+    private static let wakeSettlingTime = Duration.seconds(3)
+
+    private func observeSleep() {
+        sleepWatcher = SleepWatcher(
+            onSleep: { [weak self] in self?.lightsOutForSleep() },
+            onWake: { [weak self] in self?.restoreAfterWake() }
+        )
+    }
+
+    private func lightsOutForSleep() {
+        guard AppSettings.shared.followSleep, let controller else { return }
+
+        let state = WasOn(main: controller.state.isOn,
+                          background: controller.state.backgroundIsOn)
+        guard state.main || state.background else {
+            wasOnBeforeSleep = nil
+            return
+        }
+
+        wasOnBeforeSleep = state
+        // Sent immediately rather than after any delay: the machine may only
+        // give us a moment, and a command that misses it leaves the light on all
+        // night. Screens sleeping — the common case — has no such limit.
+        if state.main { controller.setPower(false) }
+        if state.background { controller.setBackgroundPower(false) }
+        logger.info("Light off: the Mac went to sleep")
+    }
+
+    private func restoreAfterWake() {
+        guard AppSettings.shared.followSleep, let restore = wasOnBeforeSleep else { return }
+        wasOnBeforeSleep = nil
+
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.wakeSettlingTime)
+            guard let controller = self?.controller else { return }
+            if restore.main { controller.setPower(true) }
+            if restore.background { controller.setBackgroundPower(true) }
+            logger.info("Light restored after waking")
+        }
     }
 
     // MARK: - Widget

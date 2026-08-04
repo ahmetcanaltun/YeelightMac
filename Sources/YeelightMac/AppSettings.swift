@@ -27,6 +27,7 @@ final class AppSettings: ObservableObject {
     private enum Key {
         static let connectOnLaunch = "settings.connectOnLaunch"
         static let keepEffectsWhenPanelCloses = "settings.keepEffectsWhenPanelCloses"
+        static let followSleep = "settings.followSleep"
         /// Read by the system, not by us. Setting it for our own defaults domain
         /// overrides the language *for this app only*.
         static let languages = "AppleLanguages"
@@ -91,6 +92,15 @@ final class AppSettings: ObservableObject {
         didSet { UserDefaults.standard.set(connectOnLaunch, forKey: Key.connectOnLaunch) }
     }
 
+    /// Whether the light follows the Mac to sleep and back.
+    ///
+    /// On by default, because the alternative is a lamp that burns all night
+    /// behind a dark monitor — which is the thing a light bar owner notices
+    /// first. Only what was on comes back on.
+    @Published var followSleep: Bool {
+        didSet { UserDefaults.standard.set(followSleep, forKey: Key.followSleep) }
+    }
+
     /// Whether an effect generated here keeps running once the panel is closed.
     ///
     /// Only applies to *our* effects. A colour flow handed to the device is the
@@ -139,6 +149,7 @@ final class AppSettings: ObservableObject {
         connectOnLaunch = defaults.object(forKey: Key.connectOnLaunch) as? Bool ?? true
         keepEffectsWhenPanelCloses =
             defaults.object(forKey: Key.keepEffectsWhenPanelCloses) as? Bool ?? true
+        followSleep = defaults.object(forKey: Key.followSleep) as? Bool ?? true
         launchAtLogin = SMAppService.mainApp.status == .enabled
 
         // The system writes this key too, with the full list of languages the

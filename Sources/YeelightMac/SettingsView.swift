@@ -29,6 +29,10 @@ struct SettingsPage: View {
                     ErrorBanner(message: error)
                 }
 
+                setting("Follow the Mac to sleep",
+                        note: "Switch the light off when the screens sleep, and back on when they wake. Only what was on comes back on.",
+                        isOn: $settings.followSleep)
+
                 setting("Connect on launch",
                         note: "Reconnect to the light you used last. Without this the app waits until you pick one.",
                         isOn: $settings.connectOnLaunch)

@@ -881,6 +881,22 @@
         }
       }
     },
+    "Follow the Mac to sleep": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow the Mac to sleep"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac uyuyunca sön"
+          }
+        }
+      }
+    },
     "Following the screen in real time.": {
       "localizations": {
         "en": {
@@ -2493,6 +2509,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Süpürme"
+          }
+        }
+      }
+    },
+    "Switch the light off when the screens sleep, and back on when they wake. Only what was on comes back on.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch the light off when the screens sleep, and back on when they wake. Only what was on comes back on."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekranlar uyuyunca lambayı söndürür, uyanınca geri açar. Yalnızca açık olan geri gelir."
           }
         }
       }
