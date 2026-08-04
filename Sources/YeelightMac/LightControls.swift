@@ -19,6 +19,9 @@ import YeelightKit
 struct LightControls: View {
 
     @ObservedObject var controller: LightController
+    /// Daylight tracking outlives a device switch, so it lives on the app's
+    /// view model rather than on the controller.
+    @EnvironmentObject private var vm: AppViewModel
 
     /// Which sections the caller wants. The window passes everything.
     var sections: Set<ControlSection> = Set(ControlSection.allCases)
@@ -104,6 +107,10 @@ struct LightControls: View {
                 return controller.supportsSleepTimer
             case .effects, .screenMatch:
                 return controller.supportsColorEffects
+            case .daylight:
+                // Needs somewhere to put a colour temperature: the main light's
+                // own, or an ambilight to compute one for.
+                return controller.mainSupportsColorTemperature || controller.hasBackgroundLight
             }
         }
     }
@@ -118,6 +125,7 @@ struct LightControls: View {
         case .sleepTimer: sleepTimerSection
         case .effects: effectsSection
         case .screenMatch: AmbientSection(ambient: controller.ambient)
+        case .daylight: DaylightSection(tracker: vm.daylight)
         }
     }
 

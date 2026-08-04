@@ -18,6 +18,7 @@ enum ControlSection: String, CaseIterable, Identifiable, Codable {
     case sleepTimer
     case effects
     case screenMatch
+    case daylight
 
     var id: String { rawValue }
 
@@ -32,6 +33,7 @@ enum ControlSection: String, CaseIterable, Identifiable, Codable {
         case .sleepTimer: "Sleep Timer"
         case .effects: "Effects"
         case .screenMatch: "Screen Match"
+        case .daylight: "Daylight"
         }
     }
 
@@ -44,6 +46,7 @@ enum ControlSection: String, CaseIterable, Identifiable, Codable {
         case .sleepTimer: "moon.zzz"
         case .effects: "sparkles"
         case .screenMatch: "display"
+        case .daylight: "sun.horizon"
         }
     }
 }
@@ -76,7 +79,7 @@ enum PanelTab: String, CaseIterable, Identifiable {
     var sections: Set<ControlSection> {
         switch self {
         case .light: [.mainLight, .ambilight, .segments, .presets, .sleepTimer]
-        case .effects: [.screenMatch, .effects]
+        case .effects: [.screenMatch, .daylight, .effects]
         }
     }
 }

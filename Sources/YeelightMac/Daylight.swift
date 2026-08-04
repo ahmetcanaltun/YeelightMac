@@ -100,7 +100,32 @@ struct DaylightSchedule: Equatable {
 /// effect, or sections the user has coloured by hand all take the light, and a
 /// clock is the one source that can afford to wait.
 @MainActor
-final class DaylightTracker {
+final class DaylightTracker: ObservableObject {
+
+    /// What the tracker is doing, so the panel can say so.
+    ///
+    /// "Is this working?" is not answerable from a switch: the tracker spends
+    /// most of its time deliberately doing nothing — the light is off, or
+    /// something with a better claim on the colour is running — and silence
+    /// looks identical to a bug. Each case is a reason.
+    enum Activity: Equatable {
+        case off
+        case disconnected
+        /// Screen matching or an effect owns the colour; a clock waits.
+        case waitingForAnotherSource
+        /// Nothing to warm: the light is off.
+        case waitingForTheLight
+        case tracking
+    }
+
+    @Published private(set) var activity: Activity = .off
+
+    /// When a temperature was last actually sent. The one fact that separates
+    /// "running" from "running and doing something".
+    @Published private(set) var lastApplied: Date?
+
+    /// What the schedule asks for right now, whether or not it is being applied.
+    var targetKelvin: Int { AppSettings.shared.daylight.kelvin(at: Date()) }
 
     private weak var controller: LightController?
     private var timer: Timer?
@@ -111,10 +136,15 @@ final class DaylightTracker {
     /// The day whose first switch-on has already been handled.
     private var lastAppliedDay: Date?
 
-    /// How often the drift is reconsidered. Twelve commands an hour at the very
-    /// most, against a quota of sixty a minute, and slow enough that the change
-    /// between two of them is invisible.
-    private static let interval: TimeInterval = 5 * 60
+    /// How often the drift is reconsidered.
+    ///
+    /// A minute rather than five, now that the panel shows what the tracker is
+    /// doing: most ticks send nothing — the temperature has to have moved by
+    /// ``worthSending`` first — but each one refreshes the reason it is idle,
+    /// and a state that is a five-minute-old answer to "is this working?" is
+    /// not much of an answer. In practice a ten-hour ramp still sends roughly
+    /// once every forty minutes.
+    private static let interval: TimeInterval = 60
 
     /// Nothing is sent for a difference smaller than this. The eye cannot see
     /// 40 K, and the command still costs quota and a notification back.
@@ -150,6 +180,7 @@ final class DaylightTracker {
         timer?.invalidate()
         timer = nil
         lastSentKelvin = nil
+        activity = .off
     }
 
     /// Called when the light has just been switched on.
@@ -169,11 +200,25 @@ final class DaylightTracker {
     ///   is what the first switch-on of the day wants.
     private func apply(force: Bool) {
         let settings = AppSettings.shared
-        guard settings.followDaylight, let controller else { return }
-        guard controller.status == .connected, controller.stateLoaded else { return }
+        guard settings.followDaylight else {
+            activity = .off
+            return
+        }
+        guard let controller, controller.status == .connected, controller.stateLoaded else {
+            activity = .disconnected
+            return
+        }
 
         // Everything else that writes colour outranks a clock.
-        guard !controller.ambient.isRunning, !controller.isRunningEffect else { return }
+        guard !controller.ambient.isRunning, !controller.isRunningEffect else {
+            activity = .waitingForAnotherSource
+            return
+        }
+        guard controller.state.isOn || controller.state.backgroundIsOn else {
+            activity = .waitingForTheLight
+            return
+        }
+        activity = .tracking
 
         let kelvin = settings.daylight.kelvin(at: Date())
         if !force, let lastSentKelvin, abs(kelvin - lastSentKelvin) < Self.worthSending {
@@ -201,6 +246,7 @@ final class DaylightTracker {
 
         guard sent else { return }
         lastSentKelvin = kelvin
+        lastApplied = Date()
         logger.debug("Daylight: \(kelvin, privacy: .public) K")
     }
 }

@@ -121,6 +121,84 @@ struct AmbientSection: View {
     }
 }
 
+/// Daylight tracking, where you can see whether it is doing anything.
+///
+/// A switch on a settings page cannot answer "is this working?". The tracker
+/// spends most of its time deliberately idle — the light is off, or an effect
+/// owns the colour — and from outside that is indistinguishable from a feature
+/// that quietly broke. So this shows the temperature it wants, the colour that
+/// is, and in words what it is doing about it.
+struct DaylightSection: View {
+    @ObservedObject var tracker: DaylightTracker
+    @EnvironmentObject var settings: AppSettings
+
+    /// Redraws the "now" line without waiting for the tracker, which only
+    /// speaks every five minutes.
+    @State private var now = Date()
+    private let tick = Timer.publish(every: 30, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.medium) {
+            SectionLabel("DAYLIGHT") {
+                Toggle("", isOn: $settings.followDaylight)
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .labelsHidden()
+                    .accessibilityLabel("Follow the time of day")
+            }
+
+            if settings.followDaylight {
+                HStack(spacing: Theme.Space.small) {
+                    // The temperature as the colour it is, which says more at a
+                    // glance than the number beside it.
+                    Circle()
+                        .fill(Color(packedRGB: ColorConversion.rgb(kelvin: kelvin)))
+                        .frame(width: 18, height: 18)
+                        .overlay(Circle().strokeBorder(Color.primary.opacity(0.2), lineWidth: 1))
+                        .accessibilityHidden(true)
+
+                    Text(verbatim: "\(kelvin) K").role(.body)
+
+                    Spacer(minLength: 0)
+
+                    if let applied = tracker.lastApplied {
+                        Text("Set \(applied, style: .relative) ago")
+                            .role(.caption)
+                            .monospacedDigit()
+                    }
+                }
+            }
+
+            Text(explanation)
+                .role(.caption, tint: tint)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .onReceive(tick) { now = $0 }
+    }
+
+    /// Read through `now` so the timer above actually redraws this.
+    private var kelvin: Int { settings.daylight.kelvin(at: now) }
+
+    private var explanation: LocalizedStringKey {
+        switch tracker.activity {
+        case .off:
+            return "Cooler through the day, warmer towards the evening. The hours are yours to choose in Settings."
+        case .disconnected:
+            return "Waiting for the light."
+        case .waitingForAnotherSource:
+            return "Waiting: screen matching or an effect is driving the colour, and those win."
+        case .waitingForTheLight:
+            return "Waiting: the light is off. It will come on at the right temperature."
+        case .tracking:
+            return "Following the day on both the light and the ambilight."
+        }
+    }
+
+    private var tint: Color? {
+        tracker.activity == .tracking ? .accentColor : nil
+    }
+}
+
 struct SectionHeader: View {
     let title: LocalizedStringKey
     @Binding var isOn: Bool

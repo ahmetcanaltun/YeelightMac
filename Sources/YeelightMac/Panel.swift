@@ -134,6 +134,11 @@ private struct PanelHeader: View {
 
             Spacer(minLength: 0)
 
+            // Something driving the light from the app has to be visible from
+            // anywhere in the panel, or the only way to find out is to notice
+            // the light changing and wonder why.
+            DaylightIndicator(tracker: vm.daylight)
+
             if let controller {
                 StatusDot(status: controller.status)
                     .accessibilityLabel("Connection status: \(controller.status.localizedDescription)")
@@ -165,6 +170,31 @@ private struct PanelHeader: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .accessibilityLabel("More")
+    }
+}
+
+/// A sun in the header while the day is driving the light.
+///
+/// Filled and tinted only when it is actually applying something; hollow and
+/// grey while it is waiting for the light to come on or for an effect to
+/// finish. The difference is the whole point — a symbol that means "switched
+/// on somewhere in Settings" would answer the wrong question.
+private struct DaylightIndicator: View {
+    @ObservedObject var tracker: DaylightTracker
+
+    var body: some View {
+        switch tracker.activity {
+        case .off:
+            EmptyView()
+        case .tracking:
+            Image(systemName: "sun.horizon.fill")
+                .role(.caption, tint: .accentColor)
+                .accessibilityLabel("Following the time of day")
+        case .disconnected, .waitingForAnotherSource, .waitingForTheLight:
+            Image(systemName: "sun.horizon")
+                .role(.caption)
+                .accessibilityLabel("Following the time of day, waiting")
+        }
     }
 }
 
