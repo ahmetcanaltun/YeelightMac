@@ -22,46 +22,13 @@ enum MainWindow {
 /// the controller itself to notice the light being switched on and off.
 private struct MenuBarLabel: View {
     let controller: LightController?
-    @Environment(\.openWindow) private var openWindow
-
-    /// Whether this launch has already dealt with the window question.
-    ///
-    /// The label appears again every time the icon is redrawn, and each of
-    /// those is not a new launch.
-    @MainActor private static var hasCheckedForAWindow = false
 
     var body: some View {
-        Group {
-            if let controller {
-                ConnectedMenuBarLabel(controller: controller)
-            } else {
-                Image(systemName: "lightbulb.slash")
-                    .accessibilityLabel("No light connected")
-            }
-        }
-        // The label is the one view that exists on every launch, which is why
-        // this lives here rather than in the window it opens.
-        .onAppear(perform: openWindowIfNothingWasRestored)
-    }
-
-    /// A `Window` scene is *restored*, not opened: macOS remembers whether it
-    /// was on screen at quit, so an app last quit from the menu bar comes back
-    /// with a Dock icon, a menu bar item and no window — which is
-    /// indistinguishable from an app that failed to start.
-    private func openWindowIfNothingWasRestored() {
-        guard !Self.hasCheckedForAWindow else { return }
-        Self.hasCheckedForAWindow = true
-
-        // Deferred by one turn: at the moment this first appears, a window that
-        // *is* being restored has not been placed yet, and opening against that
-        // gap produces a second one.
-        DispatchQueue.main.async {
-            let restored = NSApp.windows.contains {
-                $0.isVisible && $0.styleMask.contains(.titled)
-            }
-            guard !restored else { return }
-            NSApp.activate(ignoringOtherApps: true)
-            openWindow(id: MainWindow.id)
+        if let controller {
+            ConnectedMenuBarLabel(controller: controller)
+        } else {
+            Image(systemName: "lightbulb.slash")
+                .accessibilityLabel("No light connected")
         }
     }
 }
@@ -93,6 +60,18 @@ private struct ConnectedMenuBarLabel: View {
 /// an app that failed to start. Clicking the Dock icon has to bring it back
 /// too, which is what `applicationShouldHandleReopen` is for.
 private final class AppDelegate: NSObject, NSApplicationDelegate {
+
+    override init() {
+        super.init()
+        // Turns off state restoration for this app, which is what decides
+        // whether the window comes back. Left on, a launch after quitting with
+        // the window closed produces no window at all and the scene never gets
+        // built; off, the scene is created every launch, which is the behaviour
+        // an app with a Dock icon is expected to have. Registered rather than
+        // set, so anyone who has an opinion in their own defaults keeps it.
+        UserDefaults.standard.register(defaults: ["NSQuitAlwaysKeepsWindows": false])
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication,
                                        hasVisibleWindows: Bool) -> Bool {
         true
@@ -131,8 +110,6 @@ struct YeelightMacApp: App {
                 .environmentObject(router)
                 .environmentObject(presets)
         } label: {
-            // The label is the one view that always exists, so it is where the
-            // window gets opened from on a launch that restored none.
             MenuBarLabel(controller: appViewModel.controller)
         }
         .menuBarExtraStyle(.window)
