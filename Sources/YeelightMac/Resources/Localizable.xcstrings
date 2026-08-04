@@ -241,6 +241,22 @@
         }
       }
     },
+    "Bedside Lamp": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedside Lamp"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Başucu Lambası"
+          }
+        }
+      }
+    },
     "Breathe": {
       "localizations": {
         "en": {
@@ -305,6 +321,22 @@
         }
       }
     },
+    "Ceiling Light": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ceiling Light"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tavan Lambası"
+          }
+        }
+      }
+    },
     "Chase": {
       "localizations": {
         "en": {
@@ -365,6 +397,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Renk"
+          }
+        }
+      }
+    },
+    "Colour Bulb": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colour Bulb"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Renkli Ampul"
           }
         }
       }
@@ -605,6 +653,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Derinlik"
+          }
+        }
+      }
+    },
+    "Desk Lamp": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desk Lamp"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masa Lambası"
           }
         }
       }
@@ -893,6 +957,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Işık"
+          }
+        }
+      }
+    },
+    "Light Bar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light Bar"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Işık Çubuğu"
+          }
+        }
+      }
+    },
+    "Light Strip": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light Strip"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Işık Şeridi"
           }
         }
       }
@@ -2317,6 +2413,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sıcak"
+          }
+        }
+      }
+    },
+    "White Bulb": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "White Bulb"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beyaz Ampul"
           }
         }
       }

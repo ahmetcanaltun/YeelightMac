@@ -3,6 +3,7 @@
 //  YeelightMac
 //
 
+import AppKit
 import YeelightKit
 
 /// Things about particular products that the protocol cannot be asked.
@@ -36,4 +37,97 @@ enum ProductFacts {
         default: return nil
         }
     }
+
+    // MARK: - What it is
+
+    /// The kinds of light Yeelight makes, keyed on the prefix of the model name.
+    ///
+    /// A prefix rather than a list of every model: the names already carry the
+    /// family (`lamp15`, `color4`, `ceiling10`), and a list would go stale on
+    /// the next product while a prefix keeps working. Getting this wrong costs
+    /// nothing — it is a word and a picture, not a capability.
+    enum Family: String, CaseIterable {
+        case lightBar = "lamp"
+        case deskLamp = "desklamp"
+        case colourBulb = "color"
+        case whiteBulb = "mono"
+        case lightStrip = "strip"
+        case ceiling = "ceiling"
+        case bedside = "bslamp"
+
+        /// What to call one when the exact product is not known.
+        var typeName: String {
+            switch self {
+            case .lightBar: String(localized: "Light Bar")
+            case .deskLamp: String(localized: "Desk Lamp")
+            case .colourBulb: String(localized: "Colour Bulb")
+            case .whiteBulb: String(localized: "White Bulb")
+            case .lightStrip: String(localized: "Light Strip")
+            case .ceiling: String(localized: "Ceiling Light")
+            case .bedside: String(localized: "Bedside Lamp")
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .lightBar: "light.panel.fill"
+            case .deskLamp: "lamp.desk.fill"
+            case .colourBulb: "lightbulb.led.fill"
+            case .whiteBulb: "lightbulb.fill"
+            case .lightStrip: "light.strip.2.fill"
+            case .ceiling: "lamp.ceiling.fill"
+            case .bedside: "lamp.table.fill"
+            }
+        }
+    }
+
+    /// Products confirmed on hardware. Anything else is described by its family.
+    ///
+    /// Deliberately short. A guessed marketing name is worse than an honest
+    /// "Light Bar": it reads as a fact and nobody thinks to check it.
+    private static let productNames: [String: String] = [
+        "lamp15": "Monitor Light Bar Pro"   // confirmed 2026-07-31
+    ]
+
+    /// Longest prefix wins, so `desklamp` is not read as a `lamp`.
+    static func family(of device: YeelightDevice) -> Family? {
+        guard let model = device.model?.lowercased() else { return nil }
+        return Family.allCases
+            .filter { model.hasPrefix($0.rawValue) }
+            .max { $0.rawValue.count < $1.rawValue.count }
+    }
+
+    /// What to call this light on screen.
+    ///
+    /// In order: the name its owner gave it, the product it is, the kind of
+    /// thing it is, and finally "Yeelight" with its address. The last one is
+    /// still better than a bare IP — it says what the row *is* — and the model
+    /// code stays on the second line either way, because that is the string
+    /// worth quoting when something does not work.
+    static func title(of device: YeelightDevice) -> String {
+        if let name = device.name, !name.isEmpty { return name }
+        if let model = device.model?.lowercased(), let product = productNames[model] {
+            return product
+        }
+        if let family = family(of: device) { return family.typeName }
+        return "Yeelight \(device.host)"
+    }
+
+    /// The symbol for this kind of light, checked before it is handed to
+    /// SwiftUI: a name that does not exist on this macOS draws an empty square,
+    /// which is the quietest way for a mistake to reach the screen.
+    static func symbol(of device: YeelightDevice) -> String {
+        let fallback = "lightbulb.fill"
+        guard let candidate = family(of: device)?.symbol else { return fallback }
+        let exists = NSImage(systemSymbolName: candidate, accessibilityDescription: nil) != nil
+        return exists ? candidate : fallback
+    }
+}
+
+extension YeelightDevice {
+    /// The name to show. See ``ProductFacts/title(of:)``.
+    var title: String { ProductFacts.title(of: self) }
+
+    /// The SF Symbol for this kind of light. See ``ProductFacts/symbol(of:)``.
+    var symbolName: String { ProductFacts.symbol(of: self) }
 }

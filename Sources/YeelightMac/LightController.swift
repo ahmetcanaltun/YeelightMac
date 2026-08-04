@@ -601,7 +601,7 @@ final class LightController: ObservableObject {
     private func publishToWidget() {
         let snapshot = WidgetBridge.Snapshot(isOn: state.isOn,
                                              brightness: state.brightness,
-                                             deviceName: device.displayName,
+                                             deviceName: device.title,
                                              isConnected: status == .connected)
         guard snapshot != lastPublishedToWidget else { return }
         lastPublishedToWidget = snapshot

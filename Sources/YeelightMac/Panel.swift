@@ -184,16 +184,16 @@ private struct DeviceMenu: View {
             ForEach(devices) { device in
                 Button { onSelect(device) } label: {
                     if device.id == controller.device.id {
-                        Label(device.displayName, systemImage: "checkmark")
+                        Label(device.title, systemImage: "checkmark")
                     } else {
-                        Text(device.displayName)
+                        Label(device.title, systemImage: device.symbolName)
                     }
                 }
             }
         } label: {
             HStack(spacing: Theme.Space.tight) {
-                Image(systemName: "lightbulb.fill").accessibilityHidden(true)
-                Text(controller.device.displayName)
+                Image(systemName: controller.device.symbolName).accessibilityHidden(true)
+                Text(controller.device.title)
                 Image(systemName: "chevron.down")
                     .role(.caption)
                     .accessibilityHidden(true)
@@ -240,7 +240,7 @@ private struct FooterLine: View {
     }
 
     private var line: String {
-        var parts = [controller.device.displayName, controller.status.localizedDescription]
+        var parts = [controller.device.title, controller.status.localizedDescription]
         if controller.stateLoaded {
             if controller.state.isOn {
                 parts.append("\(controller.state.brightness)%")

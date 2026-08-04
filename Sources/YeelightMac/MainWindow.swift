@@ -84,8 +84,13 @@ private struct DeviceRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.small) {
             HStack(spacing: Theme.Space.small) {
+                Image(systemName: device.symbolName)
+                    .role(.body, tint: .secondary)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(device.displayName).role(.body)
+                    Text(device.title).role(.body)
+                    // The model code stays here: it is the string worth quoting
+                    // when something does not work, and a product name is not.
                     Text(subtitle).role(.caption)
                 }
                 Spacer(minLength: 0)
