@@ -263,7 +263,7 @@ private struct ControlsPage: View {
     var body: some View {
         VStack(spacing: 0) {
             if isReady {
-                LightLine(controller: controller, ambient: controller.ambient)
+                LightLine(controller: controller)
                     .padding(.horizontal, Theme.Space.large)
                     .padding(.top, Theme.Space.medium)
 
@@ -338,20 +338,19 @@ private struct ControlsPage: View {
 
 /// The light, drawn from whatever is actually driving it.
 ///
-/// Order matters: a running effect or screen match is the truth about what the
-/// light looks like right now, and the device's own reported colour is a
-/// second-hand description of a bar that is currently three colours.
+/// Order matters: the sections are the truth about what the light looks like
+/// right now, and the device's own reported colour is a second-hand description
+/// of a bar that may currently be three different colours.
 private struct LightLine: View {
     @ObservedObject var controller: LightController
-    @ObservedObject var ambient: AmbientSync
 
     var body: some View {
         LightPreview(colors: colors, brightness: brightness)
     }
 
     private var colors: [Color] {
-        if ambient.isRunning, !ambient.previewColors.isEmpty {
-            return ambient.previewColors.map(Color.init(packedRGB:))
+        if !controller.state.segmentColors.isEmpty {
+            return controller.state.segmentColors.map(Color.init(packedRGB:))
         }
         if controller.state.backgroundIsOn, let rgb = controller.state.backgroundRGB {
             return [Color(packedRGB: rgb)]

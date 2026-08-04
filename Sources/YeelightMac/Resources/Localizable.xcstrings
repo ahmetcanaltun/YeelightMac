@@ -97,6 +97,22 @@
         }
       }
     },
+    "All": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tümü"
+          }
+        }
+      }
+    },
     "Alternate": {
       "localizations": {
         "en": {
@@ -333,6 +349,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Renk"
+          }
+        }
+      }
+    },
+    "Colouring a section by hand stops screen matching or an effect — all three write the same sections.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colouring a section by hand stops screen matching or an effect — all three write the same sections."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir bölümü elle renklendirmek ekran eşlemeyi ya da efekti durdurur — üçü de aynı bölümlere yazar."
           }
         }
       }
@@ -1585,6 +1617,22 @@
         }
       }
     },
+    "SECTIONS": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SECTIONS"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BÖLÜMLER"
+          }
+        }
+      }
+    },
     "SLEEP TIMER": {
       "localizations": {
         "en": {
@@ -1713,6 +1761,70 @@
         }
       }
     },
+    "Section %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Section %lld"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bölüm %lld"
+          }
+        }
+      }
+    },
+    "Section hue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Section hue"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bölüm tonu"
+          }
+        }
+      }
+    },
+    "Section saturation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Section saturation"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bölüm doygunluğu"
+          }
+        }
+      }
+    },
+    "Sections": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sections"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bölümler"
+          }
+        }
+      }
+    },
     "Select color": {
       "localizations": {
         "en": {
@@ -1805,6 +1917,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Renk sıcaklığını 6500K yap"
+          }
+        }
+      }
+    },
+    "Set every section to the same colour": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set every section to the same colour"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her bölümü aynı renge ayarlar"
           }
         }
       }

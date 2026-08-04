@@ -78,6 +78,7 @@ final class LightController: ObservableObject {
     private var linkTask: Task<Void, Never>?
     /// The tail of the command queue; see ``perform(_:)``.
     private var commandChain: Task<Void, Never>?
+    private var cancellables: Set<AnyCancellable> = []
 
     /// Fields the user has just set, and until when they are protected from the
     /// device's echo. See ``hold(_:)``.
@@ -102,7 +103,17 @@ final class LightController: ObservableObject {
         self.device = device
         let connection = YeelightConnection(device: device)
         self.connection = connection
-        self.ambient = AmbientSync(device: device, connection: connection)
+        let ambient = AmbientSync(device: device, connection: connection)
+        self.ambient = ambient
+
+        // Three things write the light's sections — a hand-picked colour, an
+        // effect, and screen matching — and only one record of what they wrote
+        // is worth keeping. The other two go through `ambient`, so its frames
+        // are mirrored here rather than the UI having to ask both.
+        ambient.$previewColors
+            .filter { !$0.isEmpty }
+            .sink { [weak self] colors in self?.state.segmentColors = colors }
+            .store(in: &cancellables)
     }
 
     deinit {
@@ -323,6 +334,44 @@ final class LightController: ObservableObject {
         state.backgroundRGB = rgb
         hold(.backgroundRGB)
         perform { try await $0.setBackgroundColor(rgb: rgb) }
+    }
+
+    /// How many sections this light's colour can be set on, or `nil` for none.
+    var segmentCount: Int? { ProductFacts.segmentCount(of: device) }
+
+    /// Colours the light's sections by hand.
+    ///
+    /// Hand-picked colours are a *source*, in the same sense as screen matching
+    /// and an effect: all three write `set_segment_rgb`, so whatever was
+    /// animating has to be stopped first. A colour chosen against a running
+    /// effect is overwritten within 60ms and disappears without a trace, which
+    /// reads as the control being broken.
+    func setSegmentColors(_ colors: [Int]) {
+        ambient.stop()
+        state.segmentColors = colors
+        state.isFlowing = false
+
+        // Segments are a colour command, and colour is refused while the
+        // endpoint is off — the same rule that costs presets their brightness.
+        // Which endpoint carries them is the one that carries colour at all.
+        let usesBackground = device.colorMethod == .backgroundSetRGB
+        if usesBackground {
+            state.backgroundIsOn = true
+            hold(.backgroundIsOn)
+        } else {
+            state.isOn = true
+            hold(.isOn)
+        }
+        publishToWidget()
+
+        perform { connection in
+            if usesBackground {
+                try await connection.setBackgroundPower(true)
+            } else {
+                try await connection.setPower(true)
+            }
+            try await connection.setSegmentColors(colors)
+        }
     }
 
     // MARK: - Presets
@@ -557,6 +606,13 @@ struct LightState: Equatable {
     var backgroundBrightness = 50
     var backgroundRGB: Int?
     var isFlowing = false
+
+    /// The colours the light's sections were last sent, whether by hand, by an
+    /// effect or by screen matching. One entry means the whole light.
+    ///
+    /// Never reported by the device — there is no `get_prop` for it — so this is
+    /// the app's own memory and empty until something sets a section.
+    var segmentColors: [Int] = []
 
     /// Takes whatever the device reported, but leaves alone the values a slider
     /// owns while the user is dragging, and any field in `holding`.

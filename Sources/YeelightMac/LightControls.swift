@@ -31,6 +31,14 @@ struct LightControls: View {
     @State private var isUserEditing = false
     @State private var showColorPicker = false
 
+    /// Which section a hand-picked colour goes to. Linked means all of them,
+    /// which is where this starts: the first colour someone picks is nearly
+    /// always meant for the whole light.
+    @State private var segmentsLinked = true
+    @State private var segmentZone = 0
+    @State private var segmentHue: Double = 0
+    @State private var segmentSaturation: Double = 1
+
     var body: some View {
         VStack(spacing: Theme.Space.section) {
             ForEach(visibleSections) { section in
@@ -70,6 +78,12 @@ struct LightControls: View {
                 return true
             case .ambilight:
                 return controller.hasBackgroundLight
+            case .segments:
+                // How many sections a light has cannot be asked, only counted,
+                // so a device nobody has counted gets no section controls
+                // rather than a guessed number — an array of the wrong length
+                // is accepted silently and truncated.
+                return controller.segmentCount != nil
             case .sleepTimer:
                 return controller.supportsSleepTimer
             case .effects, .screenMatch:
@@ -83,6 +97,7 @@ struct LightControls: View {
         switch section {
         case .mainLight: mainLightSection
         case .ambilight: ambilightSection
+        case .segments: segmentsSection
         case .presets: presetsSection
         case .sleepTimer: sleepTimerSection
         case .effects: effectsSection
@@ -193,6 +208,103 @@ struct LightControls: View {
             }
             .padding(.horizontal, Theme.Space.tight)
         }
+    }
+
+    /// Hand-picked colours, one section at a time.
+    ///
+    /// The same three colours screen matching and effects write, which is why
+    /// picking one here stops them: two things writing `set_segment_rgb` at once
+    /// means the slower one is overwritten before anyone sees it.
+    private var segmentsSection: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.medium) {
+            SectionLabel("SECTIONS")
+
+            HStack(spacing: Theme.Space.small) {
+                ForEach(0..<(controller.segmentCount ?? 0), id: \.self) { index in
+                    Button { selectSegment(index) } label: {
+                        RoundedRectangle(cornerRadius: Theme.Radius.small)
+                            .fill(segmentColor(index))
+                            .frame(height: 26)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: Theme.Radius.small)
+                                    .strokeBorder(isSelected(index) ? Color.accentColor
+                                                                    : Color.primary.opacity(0.2),
+                                                  lineWidth: isSelected(index) ? 2 : 1)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Section \(index + 1)")
+                    .accessibilityAddTraits(isSelected(index) ? .isSelected : [])
+                }
+
+                PillButton(label: "All", isSelected: segmentsLinked) {
+                    segmentsLinked = true
+                }
+                .accessibilityHint("Set every section to the same colour")
+            }
+
+            HueSlider(hue: $segmentHue, onChanged: applySegmentColor)
+                .frame(height: 24)
+                .accessibilityLabel("Section hue")
+            SaturationSlider(hue: segmentHue,
+                             saturation: $segmentSaturation,
+                             onChanged: applySegmentColor)
+                .frame(height: 24)
+                .accessibilityLabel("Section saturation")
+
+            Text("Colouring a section by hand stops screen matching or an effect — all three write the same sections.")
+                .role(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func isSelected(_ index: Int) -> Bool {
+        segmentsLinked || segmentZone == index
+    }
+
+    /// What section `index` is currently showing, or the unlit fill when nothing
+    /// has coloured it yet.
+    private func segmentColor(_ index: Int) -> Color {
+        let colors = controller.state.segmentColors
+        // A single entry means the whole light was set to one colour, so every
+        // section is showing it.
+        if colors.count == 1 { return Color(packedRGB: colors[0]) }
+        guard colors.indices.contains(index) else { return Theme.Fill.strong }
+        return Color(packedRGB: colors[index])
+    }
+
+    /// Picking a section seeds the sliders from what it is already showing, so
+    /// the first drag adjusts that colour rather than jumping to an unrelated one.
+    private func selectSegment(_ index: Int) {
+        segmentsLinked = false
+        segmentZone = index
+
+        let colors = controller.state.segmentColors
+        let rgb = colors.count == 1 ? colors.first
+                                    : (colors.indices.contains(index) ? colors[index] : nil)
+        guard let rgb else { return }
+        let hs = ColorConversion.hueSaturation(fromRGB: rgb)
+        segmentHue = hs.hue
+        segmentSaturation = hs.saturation
+    }
+
+    private func applySegmentColor() {
+        guard let count = controller.segmentCount else { return }
+        let rgb = ColorConversion.rgb(hue: segmentHue, saturation: segmentSaturation)
+
+        var colors = controller.state.segmentColors
+        // Anything of the wrong length — empty, or a single streamed colour —
+        // is not something to edit one entry of.
+        if colors.count != count {
+            colors = Array(repeating: colors.first ?? 0xFFFFFF, count: count)
+        }
+
+        if segmentsLinked {
+            colors = Array(repeating: rgb, count: count)
+        } else {
+            colors[segmentZone] = rgb
+        }
+        controller.setSegmentColors(colors)
     }
 
     private var colorPicker: some View {

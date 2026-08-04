@@ -13,6 +13,7 @@ import SwiftUI
 enum ControlSection: String, CaseIterable, Identifiable, Codable {
     case mainLight
     case ambilight
+    case segments
     case presets
     case sleepTimer
     case effects
@@ -26,6 +27,7 @@ enum ControlSection: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .mainLight: "Display Light"
         case .ambilight: "Ambilight"
+        case .segments: "Sections"
         case .presets: "Presets"
         case .sleepTimer: "Sleep Timer"
         case .effects: "Effects"
@@ -37,6 +39,7 @@ enum ControlSection: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .mainLight: "sun.max"
         case .ambilight: "light.panel"
+        case .segments: "rectangle.split.3x1"
         case .presets: "square.grid.2x2"
         case .sleepTimer: "moon.zzz"
         case .effects: "sparkles"
@@ -72,7 +75,7 @@ enum PanelTab: String, CaseIterable, Identifiable {
     /// ``LightControls`` — a section the device cannot do is hidden either way.
     var sections: Set<ControlSection> {
         switch self {
-        case .light: [.mainLight, .ambilight, .presets, .sleepTimer]
+        case .light: [.mainLight, .ambilight, .segments, .presets, .sleepTimer]
         case .effects: [.screenMatch, .effects]
         }
     }

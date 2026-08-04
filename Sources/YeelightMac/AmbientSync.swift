@@ -56,13 +56,18 @@ final class AmbientSync: ObservableObject {
     @Published private(set) var mode: Mode?
     @Published private(set) var lastError: String?
 
-    /// The colours last sent to the light, so the panel can draw what is
-    /// actually on the wall.
+    /// The colours last sent to the light's sections, so the panel can draw what
+    /// is actually on the wall. One entry means the whole light was set to one
+    /// colour.
     ///
     /// Throttled rather than published per frame: the streaming paths send
     /// sixteen times a second and this drives a four-pixel line, so republishing
     /// every frame would rebuild the panel at the sampler's rate for a change
     /// nobody can see.
+    ///
+    /// Outlives the run that produced it. Stopping an effect leaves its last
+    /// frame on the light, so clearing this would replace something true with
+    /// nothing.
     @Published private(set) var previewColors: [Int] = []
     /// What is being asked for, which is known before the channel is open and
     /// therefore before ``mode``. The UI shows which effect is selected from it.
@@ -166,9 +171,9 @@ final class AmbientSync: ObservableObject {
         sampler.stop()
         isRunning = false
         mode = nil
-        // The preview falls back to the light's own reported state, which is
-        // what it now is again.
-        previewColors = []
+        // `previewColors` is deliberately *not* cleared: stopping does not undo
+        // the last frame, so those colours are still what the light is showing.
+        // Only the throttle is reset, so the next run publishes at once.
         lastPreview = nil
 
         if let session {
