@@ -115,6 +115,9 @@ final class DaylightTracker: ObservableObject {
         case waitingForAnotherSource
         /// Nothing to warm: the light is off.
         case waitingForTheLight
+        /// Somebody set a colour themselves, and that outranks the clock until
+        /// the light is next switched on.
+        case pausedByHand
         case tracking
     }
 
@@ -135,6 +138,13 @@ final class DaylightTracker: ObservableObject {
 
     /// The day whose first switch-on has already been handled.
     private var lastAppliedDay: Date?
+
+    /// Set while this object is the one sending, so its own commands are not
+    /// mistaken for someone reaching for the slider.
+    private var isApplying = false
+
+    /// Stands down until the light is next switched on.
+    private var pausedByHand = false
 
     /// How often the drift is reconsidered.
     ///
@@ -160,6 +170,7 @@ final class DaylightTracker: ObservableObject {
         self.controller = controller
         lastSentKelvin = nil
         lastAppliedDay = nil
+        pausedByHand = false
         apply(force: false)
     }
 
@@ -180,6 +191,7 @@ final class DaylightTracker: ObservableObject {
         timer?.invalidate()
         timer = nil
         lastSentKelvin = nil
+        pausedByHand = false
         activity = .off
     }
 
@@ -189,7 +201,20 @@ final class DaylightTracker: ObservableObject {
     /// also the one that cannot be caught while the app is closed — a lamp
     /// switched on by its own button with nothing watching arrives at whatever
     /// it was left at. An accepted limit.
+    /// Called when a colour or temperature was set by hand.
+    ///
+    /// A clock has no business overwriting a choice somebody just made, so it
+    /// stops until the light is next switched on — which is also the moment the
+    /// day is supposed to reassert itself.
+    func colorSetByHand() {
+        guard !isApplying, AppSettings.shared.followDaylight else { return }
+        pausedByHand = true
+        lastSentKelvin = nil
+        activity = .pausedByHand
+    }
+
     func lightSwitchedOn() {
+        pausedByHand = false
         let today = Calendar.current.startOfDay(for: Date())
         guard lastAppliedDay != today else { return }
         lastAppliedDay = today
@@ -218,6 +243,10 @@ final class DaylightTracker: ObservableObject {
             activity = .waitingForTheLight
             return
         }
+        guard !pausedByHand else {
+            activity = .pausedByHand
+            return
+        }
         activity = .tracking
 
         let kelvin = settings.daylight.kelvin(at: Date())
@@ -226,6 +255,8 @@ final class DaylightTracker: ObservableObject {
         }
 
         var sent = false
+        isApplying = true
+        defer { isApplying = false }
 
         if controller.state.isOn, controller.state.colorTemperature != kelvin {
             controller.setColorTemperature(kelvin)

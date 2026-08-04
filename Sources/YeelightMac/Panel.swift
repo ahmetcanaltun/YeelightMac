@@ -190,7 +190,7 @@ private struct DaylightIndicator: View {
             Image(systemName: "sun.horizon.fill")
                 .role(.caption, tint: .accentColor)
                 .accessibilityLabel("Following the time of day")
-        case .disconnected, .waitingForAnotherSource, .waitingForTheLight:
+        case .disconnected, .waitingForAnotherSource, .waitingForTheLight, .pausedByHand:
             Image(systemName: "sun.horizon")
                 .role(.caption)
                 .accessibilityLabel("Following the time of day, waiting")

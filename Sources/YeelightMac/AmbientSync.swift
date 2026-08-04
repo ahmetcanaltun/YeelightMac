@@ -426,39 +426,60 @@ final class AmbientSync: ObservableObject {
     }
 }
 
-/// Remembers how the user last had an effect set up.
+/// Remembers how the user last had each effect set up.
+///
+/// Per *pattern*, not one global setting. A comet tuned to a crawl and a plasma
+/// tuned to a crawl are different numbers, and picking a pattern used to hand
+/// back its factory defaults — so anyone who tuned one lost the tuning the next
+/// time they tapped it. Now the defaults apply once, on the first use of a
+/// pattern, and after that it comes back the way it was left.
 ///
 /// Deliberately not per device: these are a taste, not a property of a light,
 /// and having to retune after switching devices would be a strange thing to
-/// live with. Stored as four plain values rather than encoded, so a pattern or
+/// live with. Stored as plain values rather than encoded, so a pattern or
 /// palette that disappears in a later version falls back to a default instead
 /// of failing to decode the rest.
 enum EffectSettingsStore {
 
     private static let patternKey = "effect.pattern"
-    private static let paletteKey = "effect.palette"
-    private static let speedKey = "effect.speed"
-    private static let intensityKey = "effect.intensity"
 
+    private static func paletteKey(_ pattern: SegmentEffect.Pattern) -> String {
+        "effect.\(pattern.rawValue).palette"
+    }
+    private static func speedKey(_ pattern: SegmentEffect.Pattern) -> String {
+        "effect.\(pattern.rawValue).speed"
+    }
+    private static func intensityKey(_ pattern: SegmentEffect.Pattern) -> String {
+        "effect.\(pattern.rawValue).intensity"
+    }
+
+    /// The effect the user last had selected, as they left it.
     static func load() -> SegmentEffect {
-        let defaults = UserDefaults.standard
-        let pattern = defaults.string(forKey: patternKey)
+        let pattern = UserDefaults.standard.string(forKey: patternKey)
             .flatMap(SegmentEffect.Pattern.init(rawValue:)) ?? .comet
+        return settings(for: pattern)
+    }
 
+    /// One pattern as the user last left it, or its own defaults if they never
+    /// touched it. `SegmentEffect`'s initialiser supplies the defaults for every
+    /// value passed as `nil`, which is what makes an untouched pattern arrive
+    /// looking the way it was designed to.
+    static func settings(for pattern: SegmentEffect.Pattern) -> SegmentEffect {
+        let defaults = UserDefaults.standard
         return SegmentEffect(
             pattern: pattern,
-            palette: defaults.string(forKey: paletteKey).flatMap(Palette.named),
-            speed: defaults.object(forKey: speedKey) as? Double,
-            intensity: defaults.object(forKey: intensityKey) as? Double
+            palette: defaults.string(forKey: paletteKey(pattern)).flatMap(Palette.named),
+            speed: defaults.object(forKey: speedKey(pattern)) as? Double,
+            intensity: defaults.object(forKey: intensityKey(pattern)) as? Double
         )
     }
 
     static func save(_ effect: SegmentEffect) {
         let defaults = UserDefaults.standard
         defaults.set(effect.pattern.rawValue, forKey: patternKey)
-        defaults.set(effect.palette.name, forKey: paletteKey)
-        defaults.set(effect.speed, forKey: speedKey)
-        defaults.set(effect.intensity, forKey: intensityKey)
+        defaults.set(effect.palette.name, forKey: paletteKey(effect.pattern))
+        defaults.set(effect.speed, forKey: speedKey(effect.pattern))
+        defaults.set(effect.intensity, forKey: intensityKey(effect.pattern))
     }
 }
 

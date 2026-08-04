@@ -189,6 +189,8 @@ struct DaylightSection: View {
             return "Waiting: screen matching or an effect is driving the colour, and those win."
         case .waitingForTheLight:
             return "Waiting: the light is off. It will come on at the right temperature."
+        case .pausedByHand:
+            return "Paused: you set the colour yourself. It takes over again the next time the light is switched on."
         case .tracking:
             return "Following the day on both the light and the ambilight."
         }

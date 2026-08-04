@@ -50,6 +50,11 @@ final class LightController: ObservableObject {
     /// tracking uses it to catch the first switch-on of a day.
     var onSwitchedOn: (() -> Void)?
 
+    /// Called when a colour or temperature is set by hand. Daylight tracking
+    /// stands down when it hears this: a clock must not overwrite a choice
+    /// somebody just made.
+    var onColorSetByHand: (() -> Void)?
+
     @Published private(set) var status: ConnectionStatus = .disconnected
     /// True once the first state has been read, so the UI can avoid showing
     /// defaults as though they were the device's real state.
@@ -341,6 +346,7 @@ final class LightController: ObservableObject {
     func setColorTemperature(_ kelvin: Int) {
         state.colorTemperature = kelvin
         hold(.colorTemperature)
+        onColorSetByHand?()
         perform { try await $0.setColorTemperature(kelvin) }
     }
 
@@ -348,6 +354,7 @@ final class LightController: ObservableObject {
     func setColor(rgb: Int) {
         state.rgb = rgb
         hold(.rgb)
+        onColorSetByHand?()
         perform { try await $0.setColor(rgb: rgb) }
     }
 
@@ -361,6 +368,7 @@ final class LightController: ObservableObject {
         let rgb = ColorConversion.rgb(hue: hue, saturation: saturation)
         state.rgb = rgb
         hold(.rgb)
+        onColorSetByHand?()
 
         guard device.supports(.setHSV) else {
             perform { try await $0.setColor(rgb: rgb) }
@@ -374,6 +382,7 @@ final class LightController: ObservableObject {
         let rgb = ColorConversion.rgb(hue: hue, saturation: saturation)
         state.backgroundRGB = rgb
         hold(.backgroundRGB)
+        onColorSetByHand?()
 
         guard device.supports(.backgroundSetHSV) else {
             perform { try await $0.setBackgroundColor(rgb: rgb) }
@@ -408,6 +417,7 @@ final class LightController: ObservableObject {
     func setBackgroundColor(rgb: Int) {
         state.backgroundRGB = rgb
         hold(.backgroundRGB)
+        onColorSetByHand?()
         perform { try await $0.setBackgroundColor(rgb: rgb) }
     }
 
@@ -423,6 +433,7 @@ final class LightController: ObservableObject {
     /// reads as the control being broken.
     func setSegmentColors(_ colors: [Int]) {
         ambient.stop()
+        onColorSetByHand?()
         state.segmentColors = colors
         state.isFlowing = false
 
@@ -461,6 +472,8 @@ final class LightController: ObservableObject {
     /// explicitly instead of fired in parallel.
     func apply(_ preset: Preset) {
         stopEffect()
+        // A preset is a colour someone chose, even if they chose it last week.
+        onColorSetByHand?()
         // A preset with section colours is a third writer of `set_segment_rgb`,
         // so screen matching has to go too — `stopEffect` only ends an effect.
         if preset.segments != nil, ambient.isRunning { ambient.stop() }
@@ -680,6 +693,23 @@ final class LightController: ObservableObject {
         }
 
         // A light that does not answer must not hold up the machine's sleep.
+        _ = finished.wait(timeout: .now() + timeout)
+    }
+
+    /// Closes the connection and waits for it, blocking the caller.
+    ///
+    /// For quitting and for going to sleep. The device accepts four connections
+    /// at once and only takes one back when the socket is really closed — a
+    /// process that exits without closing leaves a slot held until the device
+    /// times it out, and four of those make the light look dead. Same shape and
+    /// same reasoning as ``switchOffBeforeSleep(main:background:timeout:)``.
+    nonisolated func releaseConnection(timeout: TimeInterval) {
+        let connection = self.connection
+        let finished = DispatchSemaphore(value: 0)
+        Task.detached {
+            await connection.close()
+            finished.signal()
+        }
         _ = finished.wait(timeout: .now() + timeout)
     }
 

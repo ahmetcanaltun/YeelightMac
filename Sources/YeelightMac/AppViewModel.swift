@@ -67,6 +67,7 @@ final class AppViewModel: ObservableObject {
         startDiscoveryLoop()
         observeWidgetIntents()
         observeSleep()
+        observeTermination()
         observeDaylightSetting()
     }
 
@@ -173,6 +174,7 @@ final class AppViewModel: ObservableObject {
         let controller = LightController(device: device)
         controller.onCapabilitiesLearned = { [weak self] measured in self?.adopt(measured) }
         controller.onSwitchedOn = { [weak self] in self?.daylight.lightSwitchedOn() }
+        controller.onColorSetByHand = { [weak self] in self?.daylight.colorSetByHand() }
         self.controller = controller
         daylight.follow(controller)
 
@@ -305,6 +307,23 @@ final class AppViewModel: ObservableObject {
             .store(in: &cancellables)
     }
 
+    /// Hands the device's connection slot back on the way out.
+    ///
+    /// A device accepts four connections and only takes one back when the socket
+    /// is really closed. A process that exits without closing leaves the slot
+    /// held until the device times it out, and four of those in a row — which is
+    /// an ordinary afternoon of building and relaunching — make the light look
+    /// dead.
+    private func observeTermination() {
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.controller?.releaseConnection(timeout: Self.sleepCommandTimeout)
+            }
+        }
+    }
+
     private func observeSleep() {
         sleepWatcher = SleepWatcher(
             onSleep: { [weak self] in self?.lightsOutForSleep() },
@@ -335,6 +354,11 @@ final class AppViewModel: ObservableObject {
         controller.switchOffBeforeSleep(main: state.main,
                                         background: state.background,
                                         timeout: Self.sleepCommandTimeout)
+
+        // And hand the slot back. The socket does not survive the sleep anyway,
+        // and one left unclosed is one of the device's four held by nothing
+        // until it times out. Waking reconnects.
+        controller.releaseConnection(timeout: Self.sleepCommandTimeout)
         logger.info("Light off: the Mac went to sleep")
     }
 

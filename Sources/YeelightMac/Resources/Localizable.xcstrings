@@ -1793,6 +1793,22 @@
         }
       }
     },
+    "Paused: you set the colour yourself. It takes over again the next time the light is switched on.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paused: you set the colour yourself. It takes over again the next time the light is switched on."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duraklattı: rengi siz ayarladınız. Lamba bir dahaki açılışında yeniden devralır."
+          }
+        }
+      }
+    },
     "Pick a light to see its log.": {
       "localizations": {
         "en": {

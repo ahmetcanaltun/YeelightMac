@@ -533,19 +533,22 @@ struct LiveEffects: View {
                                   if isPlaying(pattern) {
                                       ambient.stop()
                                   } else {
-                                      // Each pattern brings its own defaults rather
-                                      // than inheriting the last one's: a plasma's
-                                      // minute-long cycle is not a comet, and
-                                      // arriving at a pattern that looks broken
-                                      // teaches nothing about it.
-                                      ambient.play(SegmentEffect(pattern: pattern))
+                                      // A pattern comes back the way it was left,
+                                      // and arrives at its own defaults only the
+                                      // first time: a plasma's minute-long cycle is
+                                      // not a comet's, so inheriting the last
+                                      // pattern's numbers would look broken — and
+                                      // so would throwing away a tuning every time
+                                      // the chip is tapped.
+                                      ambient.play(EffectSettingsStore.settings(for: pattern))
                                   }
                               }) {
                         // The playing pattern previews with the settings it is
                         // playing at, so moving a knob shows up here as well as
                         // on the wall.
-                        EffectPreview(effect: isPlaying(pattern) ? ambient.effect
-                                                                : SegmentEffect(pattern: pattern),
+                        EffectPreview(effect: isPlaying(pattern)
+                                        ? ambient.effect
+                                        : EffectSettingsStore.settings(for: pattern),
                                       zones: zones)
                     }
                 }
