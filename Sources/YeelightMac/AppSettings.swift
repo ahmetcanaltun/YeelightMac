@@ -27,6 +27,60 @@ final class AppSettings: ObservableObject {
     private enum Key {
         static let connectOnLaunch = "settings.connectOnLaunch"
         static let keepEffectsWhenPanelCloses = "settings.keepEffectsWhenPanelCloses"
+        /// Read by the system, not by us. Setting it for our own defaults domain
+        /// overrides the language *for this app only*.
+        static let languages = "AppleLanguages"
+    }
+
+    /// Which language the interface is in.
+    ///
+    /// Following the Mac is the right default, but it is not always the right
+    /// answer: plenty of people run their system in one language and want their
+    /// tools in another, and this app is fully translated in both.
+    enum Language: String, CaseIterable, Identifiable {
+        case system
+        case english = "en"
+        case turkish = "tr"
+
+        var id: String { rawValue }
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .system: "Same as the Mac"
+            // Each language names itself, which is the one label that does not
+            // need translating and is readable whichever way this is set.
+            case .english: "English"
+            case .turkish: "Türkçe"
+            }
+        }
+    }
+
+    /// Takes effect on the next launch: the bundle's strings are chosen when the
+    /// app starts, and nothing short of relaunching re-reads them.
+    @Published var language: Language {
+        didSet {
+            let defaults = UserDefaults.standard
+            switch language {
+            case .system: defaults.removeObject(forKey: Key.languages)
+            case .english, .turkish: defaults.set([language.rawValue], forKey: Key.languages)
+            }
+        }
+    }
+
+    /// Quits and starts again, so a language change is visible now rather than
+    /// tomorrow. A new instance is asked for explicitly, because the old one is
+    /// still running at the moment the request is made.
+    func relaunch() {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL,
+                                           configuration: configuration) { _, error in
+            if let error {
+                logger.error("Relaunch failed: \(error.localizedDescription, privacy: .public)")
+                return
+            }
+            DispatchQueue.main.async { NSApp.terminate(nil) }
+        }
     }
 
     /// Whether opening the app should connect to the light it was last on.
@@ -86,6 +140,12 @@ final class AppSettings: ObservableObject {
         keepEffectsWhenPanelCloses =
             defaults.object(forKey: Key.keepEffectsWhenPanelCloses) as? Bool ?? true
         launchAtLogin = SMAppService.mainApp.status == .enabled
+
+        // The system writes this key too, with the full list of languages the
+        // Mac prefers. Only a single entry is ours; anything else is the Mac's
+        // own answer and means "same as the Mac".
+        let stored = defaults.stringArray(forKey: Key.languages) ?? []
+        language = stored.count == 1 ? (Language(rawValue: stored[0]) ?? .system) : .system
     }
 
     /// Re-reads the login-item state, for when the panel comes back after a trip

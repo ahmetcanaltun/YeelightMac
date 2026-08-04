@@ -12,9 +12,15 @@ import SwiftUI
 struct SettingsPage: View {
     @EnvironmentObject var settings: AppSettings
 
+    /// Set once the language has been changed, so the offer to relaunch appears
+    /// only when there is something to see.
+    @State private var languageChanged = false
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.large) {
+                language
+
                 setting("Open at login",
                         note: "Start the app with the Mac, so the light is controllable before you go looking for it.",
                         isOn: $settings.launchAtLogin)
@@ -34,6 +40,40 @@ struct SettingsPage: View {
             .padding(Theme.Space.large)
         }
         .onAppear { settings.refreshLaunchAtLogin() }
+    }
+
+    private var language: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.tight) {
+            HStack(spacing: Theme.Space.small) {
+                Text("Language").role(.body)
+                Spacer(minLength: 0)
+                Picker("", selection: Binding(
+                    get: { settings.language },
+                    set: { settings.language = $0; languageChanged = true }
+                )) {
+                    ForEach(AppSettings.Language.allCases) { language in
+                        Text(language.title).tag(language)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+            }
+
+            if languageChanged {
+                // The bundle picks its strings at launch, so the honest offer is
+                // to launch again rather than to pretend this took effect.
+                HStack(spacing: Theme.Space.small) {
+                    Text("Takes effect after a restart.").role(.caption)
+                    Button("Restart now") { settings.relaunch() }
+                        .controlSize(.small)
+                }
+            } else {
+                Text("English and Turkish are both complete. Following the Mac is the default.")
+                    .role(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
     private func setting(_ title: LocalizedStringKey,

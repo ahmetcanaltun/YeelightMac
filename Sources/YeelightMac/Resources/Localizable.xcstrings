@@ -817,6 +817,38 @@
         }
       }
     },
+    "English": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "English"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "English"
+          }
+        }
+      }
+    },
+    "English and Turkish are both complete. Following the Mac is the default.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "English and Turkish are both complete. Following the Mac is the default."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İngilizce ve Türkçe eksiksiz. Öntanımlı olan Mac’i izlemektir."
+          }
+        }
+      }
+    },
     "Error": {
       "localizations": {
         "en": {
@@ -973,6 +1005,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "CANLI"
+          }
+        }
+      }
+    },
+    "Language": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dil"
           }
         }
       }
@@ -1793,6 +1841,22 @@
         }
       }
     },
+    "Restart now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restart now"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şimdi yeniden başlat"
+          }
+        }
+      }
+    },
     "Retry": {
       "localizations": {
         "en": {
@@ -1885,6 +1949,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "UYKU ZAMANLAYICISI"
+          }
+        }
+      }
+    },
+    "Same as the Mac": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Same as the Mac"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac ile aynı"
           }
         }
       }
@@ -2417,6 +2497,22 @@
         }
       }
     },
+    "Takes effect after a restart.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Takes effect after a restart."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeniden başlatınca geçerli olur."
+          }
+        }
+      }
+    },
     "This light has no fast channel, so effects have to run on the device itself.": {
       "localizations": {
         "en": {
@@ -2493,6 +2589,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Işıldama"
+          }
+        }
+      }
+    },
+    "Türkçe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Türkçe"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Türkçe"
           }
         }
       }
