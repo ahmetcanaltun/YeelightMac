@@ -191,6 +191,66 @@ func sliderValue(at x: CGFloat, width: CGFloat) -> Double {
     return min(1, max(0, (x - sliderThumbSize / 2) / travel))
 }
 
+/// The round colour button, and whatever it opens.
+///
+/// Shared, because there are now two lights that can have a colour: a bulb's
+/// own channel and a bar's ambilight. They differ only in which command the
+/// change is sent with.
+struct ColorSwatch<Picker: View>: View {
+    let hue: Double
+    let saturation: Double
+    @ViewBuilder let picker: () -> Picker
+
+    @State private var isShowingPicker = false
+
+    var body: some View {
+        Button { isShowingPicker.toggle() } label: {
+            Circle()
+                .fill(Color(hue: hue, saturation: saturation, brightness: 1))
+                .frame(width: 24, height: 24)
+                .overlay(Circle().strokeBorder(Color.primary.opacity(0.3), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Select color")
+        .popover(isPresented: $isShowingPicker, arrowEdge: .bottom) {
+            picker()
+        }
+    }
+}
+
+/// Hue, saturation, and what the two come to.
+struct ColorPickerBody: View {
+    @Binding var hue: Double
+    @Binding var saturation: Double
+    let onChanged: () -> Void
+
+    var body: some View {
+        VStack(spacing: Theme.Space.large) {
+            Text("Color").role(.title)
+
+            VStack(alignment: .leading, spacing: Theme.Space.small) {
+                Text("Hue").role(.caption)
+                HueSlider(hue: $hue, onChanged: onChanged)
+                    .frame(height: 28)
+            }
+
+            VStack(alignment: .leading, spacing: Theme.Space.small) {
+                Text("Saturation").role(.caption)
+                SaturationSlider(hue: hue, saturation: $saturation, onChanged: onChanged)
+                    .frame(height: 28)
+            }
+
+            RoundedRectangle(cornerRadius: Theme.Radius.medium)
+                .fill(Color(hue: hue, saturation: saturation, brightness: 1))
+                .frame(height: 40)
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.medium)
+                    .strokeBorder(Color.primary.opacity(0.2), lineWidth: 1))
+        }
+        .padding()
+        .frame(width: 220)
+    }
+}
+
 struct HueSlider: View {
     @Binding var hue: Double
     let onChanged: () -> Void

@@ -129,6 +129,17 @@ final class LightController: ObservableObject {
     }
 
     var supportsColorEffects: Bool { device.colorMethod != nil }
+
+    // MARK: - What the main light can do
+    //
+    // The ambilight has been capability-gated since the hardening pass; the main
+    // light never was, so a colour-temperature-only bar was offered controls it
+    // rejects, and a colour bulb with no ambilight was offered no colour at all
+    // — its picker lived in a section that device does not have.
+
+    var mainSupportsBrightness: Bool { device.supports(.setBright) }
+    var mainSupportsColorTemperature: Bool { device.supports(.setColorTemperature) }
+    var mainSupportsColor: Bool { device.supports(.setRGB) || device.supports(.setHSV) }
     var hasBackgroundLight: Bool { device.support.isEmpty || device.hasBackgroundLight }
 
     // MARK: - Lifecycle
@@ -273,6 +284,7 @@ final class LightController: ObservableObject {
         release(.isOn, if: snapshot.isOn == state.isOn)
         release(.brightness, if: snapshot.brightness == state.brightness)
         release(.colorTemperature, if: snapshot.colorTemperature == state.colorTemperature)
+        release(.rgb, if: snapshot.rgb == state.rgb)
         release(.backgroundIsOn, if: snapshot.backgroundIsOn == state.backgroundIsOn)
         release(.backgroundBrightness, if: snapshot.backgroundBrightness == state.backgroundBrightness)
         release(.backgroundRGB, if: snapshot.backgroundRGB == state.backgroundRGB)
@@ -328,6 +340,13 @@ final class LightController: ObservableObject {
         state.colorTemperature = kelvin
         hold(.colorTemperature)
         perform { try await $0.setColorTemperature(kelvin) }
+    }
+
+    /// Sets the main light's colour, on devices whose main channel has one.
+    func setColor(rgb: Int) {
+        state.rgb = rgb
+        hold(.rgb)
+        perform { try await $0.setColor(rgb: rgb) }
     }
 
     func setBackgroundPower(_ on: Bool) {
@@ -631,6 +650,7 @@ enum LightField: Hashable {
     case isOn
     case brightness
     case colorTemperature
+    case rgb
     case backgroundIsOn
     case backgroundBrightness
     case backgroundRGB
@@ -644,6 +664,9 @@ struct LightState: Equatable {
     var isOn = false
     var brightness = 50
     var colorTemperature = 4000
+    /// The main light's colour, for devices whose main channel is RGB. `nil`
+    /// until the device reports one — a colour-temperature light never will.
+    var rgb: Int?
     var backgroundIsOn = false
     var backgroundBrightness = 50
     var backgroundRGB: Int?
@@ -687,6 +710,9 @@ struct LightState: Equatable {
         }
         if let value = snapshot.colorTemperature, !holding.contains(.colorTemperature) {
             result.colorTemperature = value
+        }
+        if let value = snapshot.rgb, !holding.contains(.rgb) {
+            result.rgb = value
         }
         if let value = snapshot.backgroundBrightness, !holding.contains(.backgroundBrightness) {
             result.backgroundBrightness = value

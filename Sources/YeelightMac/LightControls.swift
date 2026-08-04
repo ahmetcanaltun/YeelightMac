@@ -28,8 +28,12 @@ struct LightControls: View {
     @State private var bgBrightness: Double = 50
     @State private var hue: Double = 0
     @State private var saturation: Double = 1
+    /// The main light's own colour, on devices that have one. Separate from the
+    /// ambilight's: a bulb has one of these, a light bar the other, and a device
+    /// with both would be setting two different lights.
+    @State private var mainHue: Double = 0
+    @State private var mainSaturation: Double = 1
     @State private var isUserEditing = false
-    @State private var showColorPicker = false
 
     /// Which section a hand-picked colour goes to. Linked means all of them,
     /// which is where this starts: the first colour someone picks is nearly
@@ -72,6 +76,12 @@ struct LightControls: View {
             let hs = ColorConversion.hueSaturation(fromRGB: new)
             hue = hs.hue
             saturation = hs.saturation
+        }
+        .onChange(of: controller.state.rgb) { _, new in
+            guard !isUserEditing, let new else { return }
+            let hs = ColorConversion.hueSaturation(fromRGB: new)
+            mainHue = hs.hue
+            mainSaturation = hs.saturation
         }
     }
 
@@ -120,6 +130,11 @@ struct LightControls: View {
             hue = hs.hue
             saturation = hs.saturation
         }
+        if let rgb = controller.state.rgb {
+            let hs = ColorConversion.hueSaturation(fromRGB: rgb)
+            mainHue = hs.hue
+            mainSaturation = hs.saturation
+        }
     }
 
     // MARK: - Sections
@@ -132,46 +147,70 @@ struct LightControls: View {
             ))
 
             VStack(spacing: Theme.Space.large) {
-                HStack(spacing: Theme.Space.medium) {
-                    Image(systemName: "sun.min")
-                        .foregroundColor(.secondary)
-                        .accessibilityHidden(true)
-                    Slider(value: $brightness, in: 1...100, onEditingChanged: { editing in
-                        isUserEditing = editing
-                        if !editing { controller.setBrightness(Int(brightness)) }
-                    })
-                    .accessibilityLabel("Brightness")
-                    .accessibilityValue("\(Int(brightness))%")
-                    Image(systemName: "sun.max")
-                        .foregroundColor(.secondary)
-                        .accessibilityHidden(true)
+                // Each block appears only where the device advertises the method
+                // behind it. A control the light will reject is worse than no
+                // control: it fails silently and looks like a broken app.
+                if controller.mainSupportsBrightness {
+                    HStack(spacing: Theme.Space.medium) {
+                        Image(systemName: "sun.min")
+                            .foregroundColor(.secondary)
+                            .accessibilityHidden(true)
+                        Slider(value: $brightness, in: 1...100, onEditingChanged: { editing in
+                            isUserEditing = editing
+                            if !editing { controller.setBrightness(Int(brightness)) }
+                        })
+                        .accessibilityLabel("Brightness")
+                        .accessibilityValue("\(Int(brightness))%")
+                        Image(systemName: "sun.max")
+                            .foregroundColor(.secondary)
+                            .accessibilityHidden(true)
+                    }
                 }
 
-                VStack(spacing: Theme.Space.medium) {
-                    HStack(spacing: Theme.Space.medium) {
-                        Text("2700K").role(.caption)
-                        Slider(value: $colorTemp, in: 1700...6500, onEditingChanged: { editing in
-                            isUserEditing = editing
-                            if !editing { controller.setColorTemperature(Int(colorTemp)) }
-                        })
-                        .accessibilityLabel("Color temperature")
-                        .accessibilityValue("\(Int(colorTemp)) Kelvin")
-                        Text("6500K").role(.caption)
-                    }
+                if controller.mainSupportsColorTemperature {
+                    VStack(spacing: Theme.Space.medium) {
+                        HStack(spacing: Theme.Space.medium) {
+                            Text("2700K").role(.caption)
+                            Slider(value: $colorTemp, in: 1700...6500, onEditingChanged: { editing in
+                                isUserEditing = editing
+                                if !editing { controller.setColorTemperature(Int(colorTemp)) }
+                            })
+                            .accessibilityLabel("Color temperature")
+                            .accessibilityValue("\(Int(colorTemp)) Kelvin")
+                            Text("6500K").role(.caption)
+                        }
 
-                    HStack(spacing: Theme.Space.small) {
-                        PillButton(label: "Warm", isSelected: Int(colorTemp) == 2700) {
-                            colorTemp = 2700; controller.setColorTemperature(2700)
+                        HStack(spacing: Theme.Space.small) {
+                            PillButton(label: "Warm", isSelected: Int(colorTemp) == 2700) {
+                                colorTemp = 2700; controller.setColorTemperature(2700)
+                            }
+                            .accessibilityHint("Set color temperature to 2700K")
+                            PillButton(label: "Neutral", isSelected: Int(colorTemp) == 4000) {
+                                colorTemp = 4000; controller.setColorTemperature(4000)
+                            }
+                            .accessibilityHint("Set color temperature to 4000K")
+                            PillButton(label: "Cool", isSelected: Int(colorTemp) == 6500) {
+                                colorTemp = 6500; controller.setColorTemperature(6500)
+                            }
+                            .accessibilityHint("Set color temperature to 6500K")
                         }
-                        .accessibilityHint("Set color temperature to 2700K")
-                        PillButton(label: "Neutral", isSelected: Int(colorTemp) == 4000) {
-                            colorTemp = 4000; controller.setColorTemperature(4000)
+                    }
+                }
+
+                // A colour bulb has no ambilight, and its picker used to live in
+                // that section only — so the one device in this house that can
+                // show a colour was the one with no way to choose one.
+                if controller.mainSupportsColor {
+                    HStack(spacing: Theme.Space.medium) {
+                        Text("Colour").role(.caption)
+                        Spacer(minLength: 0)
+                        ColorSwatch(hue: mainHue, saturation: mainSaturation) {
+                            ColorPickerBody(hue: $mainHue, saturation: $mainSaturation) {
+                                controller.setColor(
+                                    rgb: ColorConversion.rgb(hue: mainHue,
+                                                             saturation: mainSaturation))
+                            }
                         }
-                        .accessibilityHint("Set color temperature to 4000K")
-                        PillButton(label: "Cool", isSelected: Int(colorTemp) == 6500) {
-                            colorTemp = 6500; controller.setColorTemperature(6500)
-                        }
-                        .accessibilityHint("Set color temperature to 6500K")
                     }
                 }
             }
@@ -200,16 +239,11 @@ struct LightControls: View {
                     .foregroundColor(.secondary)
                     .accessibilityHidden(true)
 
-                Button(action: { showColorPicker.toggle() }) {
-                    Circle()
-                        .fill(Color(hue: hue, saturation: saturation, brightness: 1))
-                        .frame(width: 24, height: 24)
-                        .overlay(Circle().strokeBorder(Color.primary.opacity(0.3), lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Select color")
-                .popover(isPresented: $showColorPicker, arrowEdge: .bottom) {
-                    colorPicker
+                ColorSwatch(hue: hue, saturation: saturation) {
+                    ColorPickerBody(hue: $hue, saturation: $saturation) {
+                        controller.setBackgroundColor(
+                            rgb: ColorConversion.rgb(hue: hue, saturation: saturation))
+                    }
                 }
             }
             .padding(.horizontal, Theme.Space.tight)
@@ -311,38 +345,6 @@ struct LightControls: View {
             colors[segmentZone] = rgb
         }
         controller.setSegmentColors(colors)
-    }
-
-    private var colorPicker: some View {
-        VStack(spacing: Theme.Space.large) {
-            Text("Color").role(.title)
-
-            VStack(alignment: .leading, spacing: Theme.Space.small) {
-                Text("Hue").role(.caption)
-                HueSlider(hue: $hue) {
-                    controller.setBackgroundColor(
-                        rgb: ColorConversion.rgb(hue: hue, saturation: saturation))
-                }
-                .frame(height: 28)
-            }
-
-            VStack(alignment: .leading, spacing: Theme.Space.small) {
-                Text("Saturation").role(.caption)
-                SaturationSlider(hue: hue, saturation: $saturation) {
-                    controller.setBackgroundColor(
-                        rgb: ColorConversion.rgb(hue: hue, saturation: saturation))
-                }
-                .frame(height: 28)
-            }
-
-            RoundedRectangle(cornerRadius: Theme.Radius.medium)
-                .fill(Color(hue: hue, saturation: saturation, brightness: 1))
-                .frame(height: 40)
-                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.medium)
-                    .strokeBorder(Color.primary.opacity(0.2), lineWidth: 1))
-        }
-        .padding()
-        .frame(width: 220)
     }
 
     private var presetsSection: some View {
