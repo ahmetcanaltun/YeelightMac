@@ -34,6 +34,18 @@ final class AppViewModel: ObservableObject {
     @Published private(set) var selectedDevice: YeelightDevice?
     @Published private(set) var isSearching = true
 
+    /// Discovery has come back empty enough times to be worth explaining.
+    ///
+    /// There is no API that answers "was I refused the local network?" — a
+    /// denial looks exactly like an empty network. So the test is behavioural:
+    /// three sweeps in a row, with nothing saved from a previous launch either.
+    /// One empty sweep is a light that is unplugged; three is a pattern.
+    @Published private(set) var mayBeBlockedFromLocalNetwork = false
+
+    /// Consecutive sweeps that found nothing at all.
+    private var emptySweeps = 0
+    private static let emptySweepsBeforeAsking = 3
+
     private let lastDeviceIPKey = "lastDeviceIP"
     private let savedDevicesKey = "savedDevices"
 
@@ -91,7 +103,9 @@ final class AppViewModel: ObservableObject {
     /// reports rather than duplicating it.
     private func scanOnce() async {
         var changed = false
+        var answered = 0
         for await device in discovery.devices() {
+            answered += 1
             if let index = devices.firstIndex(where: { $0.host == device.host }) {
                 // Rewriting an unchanged device still fires `objectWillChange`,
                 // and the whole `Scene` depends on this object — so a sweep that
@@ -110,6 +124,16 @@ final class AppViewModel: ObservableObject {
         if isSearching { isSearching = false }
         if changed { saveDevices() }
 
+        // Only counted while there is nothing to show. A saved device that
+        // happens not to answer says nothing about whether we may look.
+        if answered == 0, devices.isEmpty {
+            emptySweeps += 1
+            mayBeBlockedFromLocalNetwork = emptySweeps >= Self.emptySweepsBeforeAsking
+        } else {
+            emptySweeps = 0
+            mayBeBlockedFromLocalNetwork = false
+        }
+
         // Only picks a device on its own when the user has asked it to. Off, the
         // app waits: connecting to a light is not a free act — it takes one of
         // the four slots the device has.
@@ -125,6 +149,9 @@ final class AppViewModel: ObservableObject {
         controller = nil
         devices.removeAll()
         isSearching = true
+        // A rescan is the user asking again; three fresh sweeps decide anew.
+        emptySweeps = 0
+        mayBeBlockedFromLocalNetwork = false
         Task {
             await previous?.disconnect()
             startDiscoveryLoop()

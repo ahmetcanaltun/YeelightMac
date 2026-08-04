@@ -17,6 +17,22 @@
         }
       }
     },
+    "A light can also be added by its IP address, which needs no permission.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A light can also be added by its IP address, which needs no permission."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir lamba IP adresiyle de eklenebilir; bu hiçbir izin istemez."
+          }
+        }
+      }
+    },
     "A light discovery cannot reach can be added by its address.": {
       "localizations": {
         "en": {
@@ -785,6 +801,22 @@
         }
       }
     },
+    "Effects need no permission at all — they are generated here or run on the light itself.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effects need no permission at all — they are generated here or run on the light itself."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Efektler hiçbir izin istemez — ya burada üretilir ya da lambanın kendisinde çalışır."
+          }
+        }
+      }
+    },
     "Error": {
       "localizations": {
         "en": {
@@ -1169,6 +1201,22 @@
         }
       }
     },
+    "Matching the light to your screen means reading what is on it, which macOS only allows with permission. Grant it in Privacy & Security, then switch this back on.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matching the light to your screen means reading what is on it, which macOS only allows with permission. Grant it in Privacy & Security, then switch this back on."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lambayı ekranınıza eşlemek, ekranda ne olduğunu okumak demek; macOS buna yalnızca izinle olanak veriyor. İzni Gizlilik ve Güvenlik’ten verip bunu yeniden açın."
+          }
+        }
+      }
+    },
     "More": {
       "localizations": {
         "en": {
@@ -1361,6 +1409,22 @@
         }
       }
     },
+    "Nothing has answered": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing has answered"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiçbir şey yanıt vermedi"
+          }
+        }
+      }
+    },
     "ON THE LIGHT": {
       "localizations": {
         "en": {
@@ -1421,6 +1485,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Çevrimdışı"
+          }
+        }
+      }
+    },
+    "Open System Settings": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open System Settings"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sistem Ayarları’nı aç"
           }
         }
       }
@@ -1885,6 +1965,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sahneler"
+          }
+        }
+      }
+    },
+    "Screen Recording is off": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen Recording is off"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekran Kaydı kapalı"
           }
         }
       }
@@ -2445,6 +2541,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Çalışma"
+          }
+        }
+      }
+    },
+    "Yeelight lights are found by a message sent to the whole network, which macOS blocks unless the app is allowed to use the local network. If your lights are on and nothing appears, that permission is the usual reason.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeelight lights are found by a message sent to the whole network, which macOS blocks unless the app is allowed to use the local network. If your lights are on and nothing appears, that permission is the usual reason."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeelight lambaları tüm ağa gönderilen bir mesajla bulunur; uygulamanın yerel ağı kullanmasına izin verilmediyse macOS bunu engeller. Lambalarınız açıkken hiçbir şey görünmüyorsa sebebi genellikle bu izindir."
           }
         }
       }

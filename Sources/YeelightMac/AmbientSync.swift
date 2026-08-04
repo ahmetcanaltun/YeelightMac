@@ -56,6 +56,15 @@ final class AmbientSync: ObservableObject {
     @Published private(set) var mode: Mode?
     @Published private(set) var lastError: String?
 
+    /// The last attempt to match the screen was refused for want of Screen
+    /// Recording permission.
+    ///
+    /// Kept apart from ``lastError`` because it is the one failure the user can
+    /// do something about, and a sentence in grey text is not an offer of help.
+    /// macOS provides no way to ask whether the permission is granted — only to
+    /// try — so this is what trying told us.
+    @Published private(set) var needsScreenRecording = false
+
     /// The colours last sent to the light's sections, so the panel can draw what
     /// is actually on the wall. One entry means the whole light was set to one
     /// colour.
@@ -155,6 +164,7 @@ final class AmbientSync: ObservableObject {
         self.source = source
         isRunning = true
         lastError = nil
+        needsScreenRecording = false
 
         // A cancelled run finishes asynchronously, after this method has already
         // started its replacement. Without something to tell the two apart, the
@@ -410,6 +420,7 @@ final class AmbientSync: ObservableObject {
     }
 
     private func fail(with error: Error) {
+        if case ScreenSamplerError.permissionDenied = error { needsScreenRecording = true }
         lastError = error.localizedDescription
         logger.error("Ambient sync stopped: \(error.localizedDescription, privacy: .public)")
     }

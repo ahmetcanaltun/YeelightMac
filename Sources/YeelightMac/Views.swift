@@ -8,6 +8,62 @@ import YeelightKit
 
 // MARK: - Components
 
+/// A permission macOS has refused, with the way to grant it and a way to carry
+/// on without it.
+///
+/// Both permissions this app needs are refused silently: screen capture returns
+/// an error the user never asked for, and a blocked local network simply finds
+/// nothing. A card is the difference between "this app is broken" and "this app
+/// is waiting for you", and the second line matters as much as the button —
+/// nobody should have to grant a permission to use the parts that do not need
+/// one.
+struct PermissionCard: View {
+    let title: LocalizedStringKey
+    let message: LocalizedStringKey
+    /// The System Settings pane to open. Nothing draws the button without one.
+    let settings: URL?
+    /// What still works if the answer is no.
+    let alternative: LocalizedStringKey?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.small) {
+            HStack(spacing: Theme.Space.small) {
+                Image(systemName: "hand.raised")
+                    .role(.body, tint: .orange)
+                Text(title).role(.body)
+            }
+
+            Text(message)
+                .role(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if let settings {
+                Button("Open System Settings") { NSWorkspace.shared.open(settings) }
+                    .controlSize(.small)
+            }
+
+            if let alternative {
+                Text(alternative)
+                    .role(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(Theme.Space.medium)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.Fill.plain)
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.medium))
+    }
+
+    /// The panes, as URLs rather than as anything the system will validate for
+    /// us: an unopenable one fails quietly, so both are worth reading twice.
+    enum Pane {
+        static let screenRecording = URL(
+            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
+        static let localNetwork = URL(
+            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork")
+    }
+}
+
 /// Screen matching. Nested `ObservableObject`, so it takes its own
 /// `@ObservedObject` rather than reaching through the controller.
 struct AmbientSection: View {
@@ -28,7 +84,13 @@ struct AmbientSection: View {
                 .accessibilityLabel("Match the light to the screen")
             }
 
-            if let message = statusMessage {
+            if ambient.needsScreenRecording {
+                PermissionCard(
+                    title: "Screen Recording is off",
+                    message: "Matching the light to your screen means reading what is on it, which macOS only allows with permission. Grant it in Privacy & Security, then switch this back on.",
+                    settings: PermissionCard.Pane.screenRecording,
+                    alternative: "Effects need no permission at all — they are generated here or run on the light itself.")
+            } else if let message = statusMessage {
                 Text(message)
                     .role(.caption, tint: ambient.lastError == nil ? nil : .orange)
                     .fixedSize(horizontal: false, vertical: true)

@@ -408,6 +408,33 @@ private struct SearchingPage: View {
     @EnvironmentObject var router: PanelRouter
 
     var body: some View {
+        if vm.mayBeBlockedFromLocalNetwork {
+            // Three empty sweeps in a row. The network being genuinely empty
+            // looks identical, so this asks rather than accuses.
+            ScrollView {
+                VStack(spacing: Theme.Space.medium) {
+                    PermissionCard(
+                        title: "Nothing has answered",
+                        message: "Yeelight lights are found by a message sent to the whole network, which macOS blocks unless the app is allowed to use the local network. If your lights are on and nothing appears, that permission is the usual reason.",
+                        settings: PermissionCard.Pane.localNetwork,
+                        alternative: "A light can also be added by its IP address, which needs no permission.")
+
+                    HStack(spacing: Theme.Space.small) {
+                        Button("Search again") { vm.rescan() }
+                            .buttonStyle(.bordered)
+                        Button("Add by IP") { router.page = .devices }
+                            .buttonStyle(.bordered)
+                    }
+                }
+                .padding(Theme.Space.large)
+            }
+            .frame(minHeight: Panel.minBodyHeight, maxHeight: Panel.maxBodyHeight)
+        } else {
+            searching
+        }
+    }
+
+    private var searching: some View {
         PanelMessage {
             if vm.isSearching {
                 ProgressView()
