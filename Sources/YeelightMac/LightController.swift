@@ -75,7 +75,9 @@ final class LightController: ObservableObject {
     /// wrong while the light is still cycling.
     var isRunningEffect: Bool { state.isFlowing }
 
-    private let connection: YeelightConnection
+    /// `nonisolated` so the sleep path can reach it without the main actor —
+    /// see ``switchOffBeforeSleep(main:background:timeout:)``.
+    private nonisolated let connection: YeelightConnection
     private var stateTask: Task<Void, Never>?
     /// Held so tearing the controller down cannot leave a connect in flight that
     /// later reports success on a device the user has already switched away from.
@@ -652,6 +654,33 @@ final class LightController: ObservableObject {
                 await self?.report(error)
             }
         }
+    }
+
+    /// Switches the light off and *waits* for the device, blocking the caller.
+    ///
+    /// The ordinary path cannot do this job. `perform` starts a task and
+    /// returns, and a machine going to sleep suspends before that task reaches
+    /// the socket — the light stays on all night while the log says it was
+    /// switched off. macOS does wait for `willSleepNotification` handlers to
+    /// return, so blocking briefly inside one is the sanctioned way to get a
+    /// last command out.
+    ///
+    /// Deliberately outside the command chain and off the main actor: the chain
+    /// hops through the main actor, and blocking the main thread while waiting
+    /// for it would deadlock rather than delay.
+    nonisolated func switchOffBeforeSleep(main: Bool, background: Bool,
+                                          timeout: TimeInterval) {
+        let connection = self.connection
+        let finished = DispatchSemaphore(value: 0)
+
+        Task.detached {
+            if main { try? await connection.setPower(false) }
+            if background { try? await connection.setBackgroundPower(false) }
+            finished.signal()
+        }
+
+        // A light that does not answer must not hold up the machine's sleep.
+        _ = finished.wait(timeout: .now() + timeout)
     }
 
     private func report(_ error: Error) {

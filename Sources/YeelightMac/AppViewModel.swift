@@ -290,6 +290,11 @@ final class AppViewModel: ObservableObject {
     /// them.
     private static let wakeSettlingTime = Duration.seconds(3)
 
+    /// How long the machine's sleep may be held up waiting for the light to
+    /// answer. Long enough for a command on a local network, short enough that
+    /// a light which has been unplugged does not delay anything anyone notices.
+    private static let sleepCommandTimeout: TimeInterval = 1.5
+
     /// Starts and stops the daylight timer with its setting, so switching it on
     /// takes effect now rather than at the next launch.
     private func observeDaylightSetting() {
@@ -318,21 +323,46 @@ final class AppViewModel: ObservableObject {
         }
 
         wasOnBeforeSleep = state
-        // Sent immediately rather than after any delay: the machine may only
-        // give us a moment, and a command that misses it leaves the light on all
-        // night. Screens sleeping — the common case — has no such limit.
+        // Optimistic, so the panel is right if it is looked at before the light
+        // is reached — and so waking has something to compare against.
         if state.main { controller.setPower(false) }
         if state.background { controller.setBackgroundPower(false) }
+
+        // Then the same commands again, blocking, because the ones above will
+        // not arrive: the machine suspends long before an unstructured task
+        // reaches the socket. This is the pair that actually switches the light
+        // off, and two `set_power off` in a row cost nothing.
+        controller.switchOffBeforeSleep(main: state.main,
+                                        background: state.background,
+                                        timeout: Self.sleepCommandTimeout)
         logger.info("Light off: the Mac went to sleep")
     }
 
+    /// Reconnects, then puts back whatever was on.
+    ///
+    /// The connection never survives sleep — the socket is gone and the Wi-Fi
+    /// interface is still coming back — so the reconnect is not conditional on
+    /// the sleep setting. Without it the app sat there disconnected until
+    /// something else prodded it, which is what "I woke the Mac and could not
+    /// control the light" was.
     private func restoreAfterWake() {
-        guard AppSettings.shared.followSleep, let restore = wasOnBeforeSleep else { return }
+        let restore = wasOnBeforeSleep
         wasOnBeforeSleep = nil
 
         Task { [weak self] in
             try? await Task.sleep(for: Self.wakeSettlingTime)
-            guard let controller = self?.controller else { return }
+            guard let self, let controller = self.controller else { return }
+
+            if controller.status != .connected {
+                // Closed first: the old socket still counts against the
+                // device's four, and a reconnect that does not release it
+                // spends a slot on nothing.
+                await controller.disconnect()
+                controller.connect()
+                try? await Task.sleep(for: Self.wakeSettlingTime)
+            }
+
+            guard AppSettings.shared.followSleep, let restore else { return }
             if restore.main { controller.setPower(true) }
             if restore.background { controller.setBackgroundPower(true) }
             logger.info("Light restored after waking")
