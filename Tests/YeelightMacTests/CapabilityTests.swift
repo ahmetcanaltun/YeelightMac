@@ -43,6 +43,25 @@ final class CapabilityTests: XCTestCase {
         XCTAssertTrue(unknown.hasBackgroundLight)
     }
 
+    /// The protocol takes degrees and per cent; the picker works in fractions.
+    /// The far right of a hue slider is 360 degrees, which the device rejects —
+    /// the range is 0...359 and 360 is the same colour as 0.
+    func testThePickerIsTranslatedIntoTheUnitsTheProtocolAccepts() {
+        XCTAssertEqual(LightController.degrees(hue: 0, saturation: 0).hue, 0)
+        XCTAssertEqual(LightController.degrees(hue: 1, saturation: 1).hue, 0)
+        XCTAssertEqual(LightController.degrees(hue: 0.5, saturation: 1).hue, 180)
+        XCTAssertEqual(LightController.degrees(hue: 0, saturation: 1).saturation, 100)
+        XCTAssertEqual(LightController.degrees(hue: 0, saturation: 0.5).saturation, 50)
+
+        // Whatever a slider hands over, the device has to accept it.
+        for step in 0...100 {
+            let value = Double(step) / 100
+            let (hue, saturation) = LightController.degrees(hue: value, saturation: value)
+            XCTAssertTrue((0...359).contains(hue), "hue \(hue)")
+            XCTAssertTrue((0...100).contains(saturation), "saturation \(saturation)")
+        }
+    }
+
     /// Sections cannot be inferred from anything the device says, so a light
     /// that advertises the method but has never been counted gets no section
     /// controls: an array of the wrong length is accepted silently.

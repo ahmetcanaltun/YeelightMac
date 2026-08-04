@@ -206,9 +206,7 @@ struct LightControls: View {
                         Spacer(minLength: 0)
                         ColorSwatch(hue: mainHue, saturation: mainSaturation) {
                             ColorPickerBody(hue: $mainHue, saturation: $mainSaturation) {
-                                controller.setColor(
-                                    rgb: ColorConversion.rgb(hue: mainHue,
-                                                             saturation: mainSaturation))
+                                controller.setColor(hue: mainHue, saturation: mainSaturation)
                             }
                         }
                     }
@@ -241,8 +239,7 @@ struct LightControls: View {
 
                 ColorSwatch(hue: hue, saturation: saturation) {
                     ColorPickerBody(hue: $hue, saturation: $saturation) {
-                        controller.setBackgroundColor(
-                            rgb: ColorConversion.rgb(hue: hue, saturation: saturation))
+                        controller.setBackgroundColor(hue: hue, saturation: saturation)
                     }
                 }
             }

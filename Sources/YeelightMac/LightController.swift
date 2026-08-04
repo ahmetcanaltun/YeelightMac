@@ -349,6 +349,48 @@ final class LightController: ObservableObject {
         perform { try await $0.setColor(rgb: rgb) }
     }
 
+    /// The picker's own units, sent as the device prefers them.
+    ///
+    /// A picker works in hue and saturation, and `set_hsv` takes exactly that.
+    /// Converting to RGB on the way out and back on the way in loses a little
+    /// of both every time — visible as a colour that drifts slightly each time
+    /// the picker is reopened. Devices without `set_hsv` still get RGB.
+    func setColor(hue: Double, saturation: Double) {
+        let rgb = ColorConversion.rgb(hue: hue, saturation: saturation)
+        state.rgb = rgb
+        hold(.rgb)
+
+        guard device.supports(.setHSV) else {
+            perform { try await $0.setColor(rgb: rgb) }
+            return
+        }
+        let (h, s) = Self.degrees(hue: hue, saturation: saturation)
+        perform { try await $0.setColor(hue: h, saturation: s) }
+    }
+
+    func setBackgroundColor(hue: Double, saturation: Double) {
+        let rgb = ColorConversion.rgb(hue: hue, saturation: saturation)
+        state.backgroundRGB = rgb
+        hold(.backgroundRGB)
+
+        guard device.supports(.backgroundSetHSV) else {
+            perform { try await $0.setBackgroundColor(rgb: rgb) }
+            return
+        }
+        let (h, s) = Self.degrees(hue: hue, saturation: saturation)
+        perform { try await $0.setBackgroundColor(hue: h, saturation: s) }
+    }
+
+    /// The protocol's units: hue in whole degrees, saturation in per cent.
+    ///
+    /// 360 degrees is 0, not a value the device accepts — the range is 0...359
+    /// and a picker dragged to the far right lands exactly there.
+    static func degrees(hue: Double, saturation: Double) -> (hue: Int, saturation: Int) {
+        let h = Int((min(1, max(0, hue)) * 360).rounded()) % 360
+        let s = Int((min(1, max(0, saturation)) * 100).rounded())
+        return (h, s)
+    }
+
     func setBackgroundPower(_ on: Bool) {
         state.backgroundIsOn = on
         hold(.backgroundIsOn)
