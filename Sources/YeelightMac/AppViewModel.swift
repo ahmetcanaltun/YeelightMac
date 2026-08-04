@@ -51,6 +51,7 @@ final class AppViewModel: ObservableObject {
 
     private let discovery = YeelightDiscovery()
     private var retryTask: Task<Void, Never>?
+    private var cancellables: Set<AnyCancellable> = []
 
     init() {
         // Devices come from discovery or the manual IP field; nothing is seeded.
@@ -66,6 +67,7 @@ final class AppViewModel: ObservableObject {
         startDiscoveryLoop()
         observeWidgetIntents()
         observeSleep()
+        observeDaylightSetting()
     }
 
     deinit {
@@ -170,7 +172,9 @@ final class AppViewModel: ObservableObject {
 
         let controller = LightController(device: device)
         controller.onCapabilitiesLearned = { [weak self] measured in self?.adopt(measured) }
+        controller.onSwitchedOn = { [weak self] in self?.daylight.lightSwitchedOn() }
         self.controller = controller
+        daylight.follow(controller)
 
         Task {
             // The device allows four connections at once and only hands a slot
@@ -274,6 +278,10 @@ final class AppViewModel: ObservableObject {
     private var sleepWatcher: SleepWatcher?
     private var wasOnBeforeSleep: WasOn?
 
+    /// Keeps the light on the time of day. Owned here rather than by the
+    /// controller because it outlives a device switch.
+    let daylight = DaylightTracker()
+
     /// How long to wait after waking before speaking to the light.
     ///
     /// The connection does not survive a sleep, and the Wi-Fi interface is
@@ -281,6 +289,16 @@ final class AppViewModel: ObservableObject {
     /// gap fail, and the reconnect they race is the one that would have carried
     /// them.
     private static let wakeSettlingTime = Duration.seconds(3)
+
+    /// Starts and stops the daylight timer with its setting, so switching it on
+    /// takes effect now rather than at the next launch.
+    private func observeDaylightSetting() {
+        AppSettings.shared.$followDaylight
+            .sink { [weak self] following in
+                following == true ? self?.daylight.start() : self?.daylight.stop()
+            }
+            .store(in: &cancellables)
+    }
 
     private func observeSleep() {
         sleepWatcher = SleepWatcher(

@@ -45,6 +45,11 @@ final class LightController: ObservableObject {
     /// result can be saved instead of relearned on every launch.
     var onCapabilitiesLearned: ((YeelightDevice) -> Void)?
 
+    /// Called when the light goes from off to on — whether from this app or from
+    /// its own button, as long as the app is running to hear about it. Daylight
+    /// tracking uses it to catch the first switch-on of a day.
+    var onSwitchedOn: (() -> Void)?
+
     @Published private(set) var status: ConnectionStatus = .disconnected
     /// True once the first state has been read, so the UI can avoid showing
     /// defaults as though they were the device's real state.
@@ -278,8 +283,13 @@ final class LightController: ObservableObject {
             sleepTimerEnds = minutes > 0 ? Date().addingTimeInterval(TimeInterval(minutes * 60)) : nil
         }
 
+        let wasOn = state.isOn
         state = state.merging(snapshot, ignoringSliders: isUserEditing, holding: Set(held.keys))
         publishToWidget()
+
+        // The device's own report, which is how a light switched on at the lamp
+        // itself is noticed. Only while the app is running to hear it.
+        if state.isOn, !wasOn { onSwitchedOn?() }
     }
 
     /// Protects a field the user just set from the device's own echo.
@@ -299,10 +309,12 @@ final class LightController: ObservableObject {
     // MARK: - Commands
 
     func setPower(_ on: Bool) {
+        let wasOn = state.isOn
         state.isOn = on // optimistic, so the toggle does not lag the network
         hold(.isOn)
         publishToWidget()
         perform { try await $0.setPower(on) }
+        if on, !wasOn { onSwitchedOn?() }
     }
 
     func setBrightness(_ value: Int) {

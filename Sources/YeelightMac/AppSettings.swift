@@ -28,6 +28,9 @@ final class AppSettings: ObservableObject {
         static let connectOnLaunch = "settings.connectOnLaunch"
         static let keepEffectsWhenPanelCloses = "settings.keepEffectsWhenPanelCloses"
         static let followSleep = "settings.followSleep"
+        static let followDaylight = "settings.followDaylight"
+        static let dayHour = "settings.daylight.dayHour"
+        static let nightHour = "settings.daylight.nightHour"
         /// Read by the system, not by us. Setting it for our own defaults domain
         /// overrides the language *for this app only*.
         static let languages = "AppleLanguages"
@@ -101,6 +104,24 @@ final class AppSettings: ObservableObject {
         didSet { UserDefaults.standard.set(followSleep, forKey: Key.followSleep) }
     }
 
+    /// Whether the light's colour temperature follows the time of day.
+    ///
+    /// Off by default, unlike the sleep setting: this one changes the light
+    /// while the user is looking at it, and an app that starts rewriting a
+    /// carefully chosen temperature on its own is an app that gets uninstalled.
+    @Published var followDaylight: Bool {
+        didSet { UserDefaults.standard.set(followDaylight, forKey: Key.followDaylight) }
+    }
+
+    /// The two hours the ramp is anchored to. See ``DaylightSchedule``.
+    @Published var daylight: DaylightSchedule {
+        didSet {
+            let defaults = UserDefaults.standard
+            defaults.set(daylight.dayHour, forKey: Key.dayHour)
+            defaults.set(daylight.nightHour, forKey: Key.nightHour)
+        }
+    }
+
     /// Whether an effect generated here keeps running once the panel is closed.
     ///
     /// Only applies to *our* effects. A colour flow handed to the device is the
@@ -150,6 +171,14 @@ final class AppSettings: ObservableObject {
         keepEffectsWhenPanelCloses =
             defaults.object(forKey: Key.keepEffectsWhenPanelCloses) as? Bool ?? true
         followSleep = defaults.object(forKey: Key.followSleep) as? Bool ?? true
+        followDaylight = defaults.object(forKey: Key.followDaylight) as? Bool ?? false
+
+        var schedule = DaylightSchedule()
+        if let day = defaults.object(forKey: Key.dayHour) as? Double { schedule.dayHour = day }
+        if let night = defaults.object(forKey: Key.nightHour) as? Double {
+            schedule.nightHour = night
+        }
+        daylight = schedule
         launchAtLogin = SMAppService.mainApp.status == .enabled
 
         // The system writes this key too, with the full list of languages the

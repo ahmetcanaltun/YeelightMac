@@ -29,6 +29,8 @@ struct SettingsPage: View {
                     ErrorBanner(message: error)
                 }
 
+                daylight
+
                 setting("Follow the Mac to sleep",
                         note: "Switch the light off when the screens sleep, and back on when they wake. Only what was on comes back on.",
                         isOn: $settings.followSleep)
@@ -77,6 +79,48 @@ struct SettingsPage: View {
                     .role(.caption)
                     .fixedSize(horizontal: false, vertical: true)
             }
+        }
+    }
+
+    /// The daylight ramp: a switch, the two hours it is anchored to, and what
+    /// the light would be right now — which is the only way to tell whether the
+    /// hours are set the way you meant.
+    private var daylight: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.tight) {
+            setting("Follow the time of day",
+                    note: "Cooler through the day, warmer towards the evening, and correct the first time the light comes on each day. Anything else driving the colour wins.",
+                    isOn: $settings.followDaylight)
+
+            if settings.followDaylight {
+                HStack(spacing: Theme.Space.small) {
+                    hourPicker("Coolest at", hour: Binding(
+                        get: { settings.daylight.dayHour },
+                        set: { settings.daylight.dayHour = $0 }))
+                    hourPicker("Warmest at", hour: Binding(
+                        get: { settings.daylight.nightHour },
+                        set: { settings.daylight.nightHour = $0 }))
+                }
+                .padding(.top, Theme.Space.tight)
+
+                Text("Right now: \(settings.daylight.kelvin(at: Date())) K")
+                    .role(.caption)
+            }
+        }
+    }
+
+    private func hourPicker(_ label: LocalizedStringKey, hour: Binding<Double>) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).role(.caption)
+            Picker("", selection: hour) {
+                ForEach(0..<24, id: \.self) { value in
+                    // Not a formatted time: this is an hour of the day, and a
+                    // locale's date format would put a date around it.
+                    Text(verbatim: String(format: "%02d:00", value)).tag(Double(value))
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
         }
     }
 

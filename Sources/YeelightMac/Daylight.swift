@@ -1,0 +1,206 @@
+//
+//  Daylight.swift
+//  YeelightMac
+//
+
+import Foundation
+import YeelightKit
+import os.log
+
+private let logger = Logger(subsystem: "com.ahmetaltun.yeelightmac", category: "Daylight")
+
+/// What colour temperature the light should be at a given moment.
+///
+/// Deliberately built from two hours the user gives rather than from sunrise
+/// and sunset: those need a location, a location needs a permission, and a
+/// permission prompt for "what time do you go to bed" is a bad trade. Someone
+/// who works nights wants their own hours anyway.
+///
+/// A pure value with no clock of its own, so every case below can be tested at
+/// three in the afternoon.
+struct DaylightSchedule: Equatable {
+
+    /// The hour the light is at its coolest, and the hour it is at its warmest.
+    /// Fractional, so half past counts.
+    var dayHour: Double = 12
+    var nightHour: Double = 22
+
+    /// The ends of the ramp. The device's own limits, which is also roughly
+    /// noon daylight and a domestic tungsten bulb.
+    var dayKelvin: Int = 5000
+    var nightKelvin: Int = 2700
+
+    static let kelvinRange = 1700...6500
+
+    /// The temperature for a moment, easing between the two anchors.
+    ///
+    /// The easing is a cosine rather than a straight line so the change is
+    /// slowest at each end. A linear ramp is most obvious exactly where the
+    /// light is supposed to be settled.
+    func kelvin(at date: Date, calendar: Calendar = .current) -> Int {
+        let now = Self.hours(of: date, calendar: calendar)
+        let day = Self.wrapped(dayHour)
+        let night = Self.wrapped(nightHour)
+
+        // Both anchors at the same hour is a schedule with no ramp in it.
+        guard day != night else { return clamped(dayKelvin) }
+
+        let untilDay = Self.forward(from: now, to: day)
+        let untilNight = Self.forward(from: now, to: night)
+
+        if untilDay <= untilNight {
+            // Warming behind us, cooling ahead: we are between night and day.
+            let span = Self.forward(from: night, to: day)
+            return interpolated(from: nightKelvin, to: dayKelvin,
+                                progress: 1 - untilDay / span)
+        } else {
+            let span = Self.forward(from: day, to: night)
+            return interpolated(from: dayKelvin, to: nightKelvin,
+                                progress: 1 - untilNight / span)
+        }
+    }
+
+    private func interpolated(from start: Int, to end: Int, progress: Double) -> Int {
+        let p = min(1, max(0, progress))
+        let eased = 0.5 - 0.5 * cos(.pi * p)
+        return clamped(Int((Double(start) + (Double(end) - Double(start)) * eased).rounded()))
+    }
+
+    private func clamped(_ kelvin: Int) -> Int {
+        min(Self.kelvinRange.upperBound, max(Self.kelvinRange.lowerBound, kelvin))
+    }
+
+    /// Hours since midnight, fractional.
+    private static func hours(of date: Date, calendar: Calendar) -> Double {
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        return Double(parts.hour ?? 0) + Double(parts.minute ?? 0) / 60
+    }
+
+    private static func wrapped(_ hour: Double) -> Double {
+        let value = hour.truncatingRemainder(dividingBy: 24)
+        return value < 0 ? value + 24 : value
+    }
+
+    /// How many hours forward from `a` to `b` around a 24-hour circle, so a
+    /// schedule that crosses midnight needs no special case.
+    private static func forward(from a: Double, to b: Double) -> Double {
+        let difference = (b - a).truncatingRemainder(dividingBy: 24)
+        return difference < 0 ? difference + 24 : difference
+    }
+}
+
+/// Keeps the light on the schedule.
+///
+/// Two behaviours from one rule. Through the day the temperature drifts, and
+/// the first time the light comes on each day it arrives already correct rather
+/// than at whatever it was left at last night — which is the half people
+/// actually notice, because nobody watches a lamp shift by 40 K.
+///
+/// It never argues with anything else that writes colour: screen matching, an
+/// effect, or sections the user has coloured by hand all take the light, and a
+/// clock is the one source that can afford to wait.
+@MainActor
+final class DaylightTracker {
+
+    private weak var controller: LightController?
+    private var timer: Timer?
+
+    /// The last temperature actually sent, so an unchanged one is not resent.
+    private var lastSentKelvin: Int?
+
+    /// The day whose first switch-on has already been handled.
+    private var lastAppliedDay: Date?
+
+    /// How often the drift is reconsidered. Twelve commands an hour at the very
+    /// most, against a quota of sixty a minute, and slow enough that the change
+    /// between two of them is invisible.
+    private static let interval: TimeInterval = 5 * 60
+
+    /// Nothing is sent for a difference smaller than this. The eye cannot see
+    /// 40 K, and the command still costs quota and a notification back.
+    private static let worthSending = 150
+
+    init() {}
+
+    deinit { timer?.invalidate() }
+
+    /// Points the tracker at the light currently selected. A device switch
+    /// starts the day again, since nothing has been applied to this one.
+    func follow(_ controller: LightController?) {
+        self.controller = controller
+        lastSentKelvin = nil
+        lastAppliedDay = nil
+        apply(force: false)
+    }
+
+    func start() {
+        stop()
+        // Tolerance lets the system coalesce this with other timers; five
+        // minutes either way means nothing to a lamp.
+        let timer = Timer(timeInterval: Self.interval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.apply(force: false) }
+        }
+        timer.tolerance = 30
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+        apply(force: false)
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        lastSentKelvin = nil
+    }
+
+    /// Called when the light has just been switched on.
+    ///
+    /// The first switch-on of a day is the moment worth acting on, and it is
+    /// also the one that cannot be caught while the app is closed — a lamp
+    /// switched on by its own button with nothing watching arrives at whatever
+    /// it was left at. An accepted limit.
+    func lightSwitchedOn() {
+        let today = Calendar.current.startOfDay(for: Date())
+        guard lastAppliedDay != today else { return }
+        lastAppliedDay = today
+        apply(force: true)
+    }
+
+    /// - Parameter force: send even if the temperature has barely moved, which
+    ///   is what the first switch-on of the day wants.
+    private func apply(force: Bool) {
+        let settings = AppSettings.shared
+        guard settings.followDaylight, let controller else { return }
+        guard controller.status == .connected, controller.stateLoaded else { return }
+
+        // Everything else that writes colour outranks a clock.
+        guard !controller.ambient.isRunning, !controller.isRunningEffect else { return }
+
+        let kelvin = settings.daylight.kelvin(at: Date())
+        if !force, let lastSentKelvin, abs(kelvin - lastSentKelvin) < Self.worthSending {
+            return
+        }
+
+        var sent = false
+
+        if controller.state.isOn, controller.state.colorTemperature != kelvin {
+            controller.setColorTemperature(kelvin)
+            sent = true
+        }
+
+        // The ambilight has no colour temperature of its own — it is an RGB
+        // channel — so the same temperature has to be computed as a colour.
+        // Skipped when the user has coloured the sections themselves, which is
+        // a decision a clock should not overwrite.
+        if controller.state.backgroundIsOn, controller.state.segmentColors.isEmpty {
+            let rgb = ColorConversion.rgb(kelvin: kelvin)
+            if controller.state.backgroundRGB != rgb {
+                controller.setBackgroundColor(rgb: rgb)
+                sent = true
+            }
+        }
+
+        guard sent else { return }
+        lastSentKelvin = kelvin
+        logger.debug("Daylight: \(kelvin, privacy: .public) K")
+    }
+}

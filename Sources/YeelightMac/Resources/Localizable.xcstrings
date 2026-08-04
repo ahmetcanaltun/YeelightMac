@@ -609,6 +609,38 @@
         }
       }
     },
+    "Cooler through the day, warmer towards the evening, and correct the first time the light comes on each day. Anything else driving the colour wins.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cooler through the day, warmer towards the evening, and correct the first time the light comes on each day. Anything else driving the colour wins."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gün boyunca daha serin, akşama doğru daha sıcak; her gün lamba ilk açıldığında da doğru değerle gelir. Rengi süren başka bir şey varsa o kazanır."
+          }
+        }
+      }
+    },
+    "Coolest at": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coolest at"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En serin"
+          }
+        }
+      }
+    },
     "Cozy": {
       "localizations": {
         "en": {
@@ -893,6 +925,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mac uyuyunca sön"
+          }
+        }
+      }
+    },
+    "Follow the time of day": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow the time of day"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Günün saatini izle"
           }
         }
       }
@@ -1889,6 +1937,22 @@
         }
       }
     },
+    "Right now: %lld K": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right now: %lld K"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Şu anda: %lld K"
+          }
+        }
+      }
+    },
     "Running": {
       "localizations": {
         "en": {
@@ -2653,6 +2717,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sıcak"
+          }
+        }
+      }
+    },
+    "Warmest at": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warmest at"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En sıcak"
           }
         }
       }
