@@ -139,9 +139,41 @@ final class PresetStore: ObservableObject {
         persist()
     }
 
+    /// A preset that was just deleted, and where it sat.
+    ///
+    /// Deleting is one click in a context menu with nothing between it and a
+    /// preset somebody built by hand and named — the one thing in this app that
+    /// cannot be recovered from the light itself. A confirmation cannot be the
+    /// answer here: this panel is often a menu bar popover, and a modal thrown
+    /// from one takes the popover with it. So the delete stays instant and is
+    /// taken back instead.
+    ///
+    /// One deep and in memory only. This is for the second after a wrong click,
+    /// not a history.
+    struct Removal: Equatable {
+        let preset: Preset
+        let index: Int
+    }
+
+    @Published private(set) var lastRemoved: Removal?
+
     func remove(_ preset: Preset) {
-        custom.removeAll { $0.id == preset.id }
+        guard let index = custom.firstIndex(where: { $0.id == preset.id }) else { return }
+        lastRemoved = Removal(preset: custom.remove(at: index), index: index)
         persist()
+    }
+
+    /// Puts it back where it was, so the row does not reappear at the end of
+    /// the grid — the order is the one thing a habit is built on.
+    func undoRemove() {
+        guard let removal = lastRemoved else { return }
+        custom.insert(removal.preset, at: min(removal.index, custom.count))
+        lastRemoved = nil
+        persist()
+    }
+
+    func forgetRemoval() {
+        lastRemoved = nil
     }
 
     private func persist() {

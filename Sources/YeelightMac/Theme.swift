@@ -84,7 +84,18 @@ private struct RoleModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .font(font)
+            .tracking(tracking)
             .foregroundStyle(tint ?? defaultTint)
+    }
+
+    /// Letter spacing is a function of size, never one value for everything.
+    ///
+    /// Only the label role needs it, and for two reasons at once: it is the
+    /// smallest type in the app, and it is the only role always set in capitals.
+    /// Capitals are drawn to sit beside lowercase letters, so a line of them at
+    /// caption size runs together without a little air.
+    private var tracking: CGFloat {
+        role == .label ? 0.5 : 0
     }
 
     private var font: Font {

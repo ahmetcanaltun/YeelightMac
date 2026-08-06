@@ -89,9 +89,25 @@ struct EffectPreview: View {
     /// off screen, which is what keeps a closed panel from animating.
     private static let frameRate = 1.0 / 20.0
 
+    /// A frame far enough into the cycle that every pattern has something to
+    /// show. At zero a comet has not left the first section yet, so the chip
+    /// would preview as one lit block.
+    private static let stillFrame: TimeInterval = 1.5
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
-        TimelineView(.animation(minimumInterval: Self.frameRate)) { context in
-            LightPreview(colors: colors(at: context.date), height: height)
+        if reduceMotion {
+            // Not nothing: reduced motion asks for a gentler equivalent, not for
+            // the information to be withheld. The chip still shows the palette
+            // it would play in, it just holds still — which also takes eight
+            // twenty-a-second redraws off the panel.
+            LightPreview(colors: colors(at: Date(timeIntervalSinceReferenceDate: Self.stillFrame)),
+                         height: height)
+        } else {
+            TimelineView(.animation(minimumInterval: Self.frameRate)) { context in
+                LightPreview(colors: colors(at: context.date), height: height)
+            }
         }
     }
 

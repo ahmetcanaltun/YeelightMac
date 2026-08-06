@@ -279,6 +279,71 @@ func sliderValue(at x: CGFloat, width: CGFloat) -> Double {
     return min(1, max(0, (x - sliderThumbSize / 2) / travel))
 }
 
+/// Where the thumb's centre sits for a value. The inverse of ``sliderValue``.
+func sliderThumbCenter(for value: Double, width: CGFloat) -> CGFloat {
+    sliderThumbSize / 2 + value * max(0, width - sliderThumbSize)
+}
+
+/// How far a press landed from the thumb's centre, or `nil` when it landed on
+/// the track instead.
+///
+/// This is the difference between grabbing something and pointing at it. A
+/// press on the track means "put it here", so the thumb should jump. A press on
+/// the thumb means "take hold of this", and jumping it so its centre snaps
+/// under the pointer moves the colour before the drag has started — the value
+/// changes as a side effect of touching the control. Holding the offset for the
+/// rest of the drag keeps the grabbed point under the pointer.
+func sliderGrabOffset(pressedAt x: CGFloat, value: Double, width: CGFloat) -> CGFloat? {
+    let distance = x - sliderThumbCenter(for: value, width: width)
+    guard abs(distance) <= sliderThumbSize / 2 else { return nil }
+    return distance
+}
+
+/// The drag both colour sliders use.
+///
+/// Shared because the two were already near-copies of each other, and a grab
+/// offset that only one of them honours is worse than neither having it.
+private struct SliderDrag: ViewModifier {
+    @Binding var value: Double
+    let width: CGFloat
+    let onCommit: () -> Void
+
+    /// Set on the first change of a drag and cleared when it ends, so it also
+    /// serves as "a drag is in progress".
+    @State private var grabOffset: CGFloat?
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            // minimumDistance 0 means this also fires for a plain tap, so no
+            // additional TapGesture is needed (that would send the command twice).
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { drag in
+                        if grabOffset == nil {
+                            grabOffset = sliderGrabOffset(pressedAt: drag.startLocation.x,
+                                                          value: value,
+                                                          width: width) ?? 0
+                        }
+                        value = sliderValue(at: drag.location.x - (grabOffset ?? 0),
+                                            width: width)
+                    }
+                    .onEnded { _ in
+                        grabOffset = nil
+                        onCommit()
+                    }
+            )
+    }
+}
+
+private extension View {
+    func sliderDrag(value: Binding<Double>,
+                    width: CGFloat,
+                    onCommit: @escaping () -> Void) -> some View {
+        modifier(SliderDrag(value: value, width: width, onCommit: onCommit))
+    }
+}
+
 /// The round colour button, and whatever it opens.
 ///
 /// Shared, because there are now two lights that can have a colour: a bulb's
@@ -366,18 +431,7 @@ struct HueSlider: View {
                     .frame(width: sliderThumbSize, height: sliderThumbSize)
                     .offset(x: hue * (geometry.size.width - sliderThumbSize))
             }
-            .contentShape(Rectangle())
-            // minimumDistance 0 means this also fires for a plain tap, so no
-            // additional TapGesture is needed (that would send the command twice).
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        hue = sliderValue(at: value.location.x, width: geometry.size.width)
-                    }
-                    .onEnded { _ in
-                        onChanged()
-                    }
-            )
+            .sliderDrag(value: $hue, width: geometry.size.width, onCommit: onChanged)
         }
     }
 }
@@ -411,16 +465,7 @@ struct SaturationSlider: View {
                     .frame(width: sliderThumbSize, height: sliderThumbSize)
                     .offset(x: saturation * (geometry.size.width - sliderThumbSize))
             }
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        saturation = sliderValue(at: value.location.x, width: geometry.size.width)
-                    }
-                    .onEnded { _ in
-                        onChanged()
-                    }
-            )
+            .sliderDrag(value: $saturation, width: geometry.size.width, onCommit: onChanged)
         }
     }
 }

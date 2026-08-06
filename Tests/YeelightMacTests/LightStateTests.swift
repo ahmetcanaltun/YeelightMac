@@ -97,6 +97,43 @@ final class SliderValueTests: XCTestCase {
         XCTAssertEqual(sliderValue(at: 5, width: 22), 0.0)
     }
 
+    // MARK: - Grabbing the thumb rather than pointing at the track
+
+    func testThumbCentreIsTheInverseOfTheValueMapping() {
+        for value in [0.0, 0.25, 0.5, 0.75, 1.0] {
+            let centre = sliderThumbCenter(for: value, width: width)
+            XCTAssertEqual(sliderValue(at: centre, width: width), value, accuracy: 0.0001)
+        }
+    }
+
+    func testPressOnTheThumbKeepsItsOffset() {
+        // Thumb at 0.5 has its centre at 111 and its edges at 100 and 122.
+        // Pressing near an edge must report how far from centre that was, so the
+        // drag can subtract it and leave the colour where it is.
+        XCTAssertEqual(sliderGrabOffset(pressedAt: 101, value: 0.5, width: width) ?? .nan,
+                       -10, accuracy: 0.0001)
+        XCTAssertEqual(sliderGrabOffset(pressedAt: 121, value: 0.5, width: width) ?? .nan,
+                       10, accuracy: 0.0001)
+        XCTAssertEqual(sliderGrabOffset(pressedAt: 111, value: 0.5, width: width) ?? .nan,
+                       0, accuracy: 0.0001)
+    }
+
+    func testPressOnTheTrackIsNotAGrab() {
+        // Outside the thumb means "put it here", which still jumps.
+        XCTAssertNil(sliderGrabOffset(pressedAt: 40, value: 0.5, width: width))
+        XCTAssertNil(sliderGrabOffset(pressedAt: 200, value: 0.5, width: width))
+    }
+
+    func testGrabbingTheEdgeOfTheThumbDoesNotMoveTheValue() {
+        // The bug this exists for: press 10pt left of centre, do not move, and
+        // the value must be exactly what it was rather than sliding under the
+        // pointer.
+        let value = 0.5
+        let press = sliderThumbCenter(for: value, width: width) - 10
+        let offset = sliderGrabOffset(pressedAt: press, value: value, width: width) ?? 0
+        XCTAssertEqual(sliderValue(at: press - offset, width: width), value, accuracy: 0.0001)
+    }
+
     // MARK: - Protecting a value the user just set
 
     func testHeldFieldIgnoresTheDevicesOlderValue() {

@@ -67,6 +67,11 @@ struct PanelView: View {
                         onOpenWindow: openMainWindow)
             Divider()
             page
+                // A sub-page is somewhere you went, so it arrives from the side
+                // the back button points at and leaves the same way. Bounce is
+                // zero deliberately: overshoot belongs to motion a gesture threw,
+                // and this is a menu item being clicked.
+                .animation(.spring(duration: 0.3, bounce: 0), value: router.page)
             Divider()
             PanelFooter(controller: vm.controller)
         }
@@ -79,21 +84,29 @@ struct PanelView: View {
     private var page: some View {
         switch router.page {
         case .devices:
-            SubPage(title: router.title) { DevicesPage() }
+            SubPage(title: router.title) { DevicesPage() }.transition(subPage)
         case .log:
-            SubPage(title: router.title) { LogPage() }
+            SubPage(title: router.title) { LogPage() }.transition(subPage)
         case .settings:
-            SubPage(title: router.title) { SettingsPage() }
+            SubPage(title: router.title) { SettingsPage() }.transition(subPage)
         case nil:
             if let controller = vm.controller {
                 // Rebuild cleanly on device switch rather than animating one
                 // light's state into another's.
                 ControlsPage(controller: controller, tab: $router.tab)
                     .id(controller.device.id)
+                    .transition(.opacity)
             } else {
-                SearchingPage()
+                SearchingPage().transition(.opacity)
             }
         }
+    }
+
+    /// In from the right and back out to the right. The light itself stays put
+    /// underneath and only fades — it is the place you are, not a place you
+    /// slid away from.
+    private var subPage: AnyTransition {
+        .move(edge: .trailing).combined(with: .opacity)
     }
 
     private func openMainWindow() {
@@ -375,6 +388,12 @@ private struct LightLine: View {
 
     var body: some View {
         LightPreview(colors: colors, brightness: brightness)
+            // The light fades between colours — the protocol's own smooth
+            // effect — while this drawing of it used to cut. A spring rather
+            // than a fixed curve so a colour changed mid-fade carries on from
+            // where the line actually is instead of jumping to catch up.
+            .animation(.spring(duration: 0.4, bounce: 0), value: controller.state.segmentColors)
+            .animation(.spring(duration: 0.4, bounce: 0), value: brightness)
     }
 
     private var colors: [Color] {

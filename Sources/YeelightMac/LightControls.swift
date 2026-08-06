@@ -382,6 +382,38 @@ struct LightControls: View {
             }
 
             if isNaming { nameField }
+            undoRemoval
+        }
+        .animation(.easeOut(duration: 0.2), value: presets.lastRemoved)
+    }
+
+    /// The way back from a mis-click, for the few seconds anyone would notice
+    /// they had made one.
+    @ViewBuilder
+    private var undoRemoval: some View {
+        if let removal = presets.lastRemoved {
+            HStack(spacing: Theme.Space.small) {
+                // `name`, not `displayName`: only the user's own presets can be
+                // deleted, so this is always a string they typed rather than a
+                // localization key.
+                Text("Deleted \(removal.preset.name)").role(.caption)
+                Spacer(minLength: 0)
+                Button("Undo") { presets.undoRemove() }
+                    .buttonStyle(PressableButtonStyle())
+                    .role(.caption, tint: .accentColor)
+            }
+            .padding(.horizontal, Theme.Space.small)
+            .padding(.vertical, Theme.Space.tight)
+            .background(Theme.Fill.plain)
+            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small))
+            .transition(.opacity)
+            // Long enough to notice and reach, short enough that it is not
+            // still sitting there next time the panel is opened.
+            .task(id: removal.preset.id) {
+                try? await Task.sleep(for: .seconds(8))
+                guard !Task.isCancelled else { return }
+                presets.forgetRemoval()
+            }
         }
     }
 
