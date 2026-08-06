@@ -201,14 +201,22 @@ struct DaylightSection: View {
     }
 }
 
+/// A section heading whose accessory is the light's own power switch.
+///
+/// Built on ``SectionLabel`` rather than laying out its own row, because there
+/// were two heading styles on one screen: this one at `.headline` and every
+/// other section at `.caption2` semibold. Two sizes for the same rank is the
+/// most visible way a panel reads as unconsidered.
+///
+/// The switch stays at its full size while the ambilight and daylight ones are
+/// `.mini`. That is not an oversight — those turn a feature on, this turns the
+/// light on, and it is the control the app exists for.
 struct SectionHeader: View {
     let title: LocalizedStringKey
     @Binding var isOn: Bool
 
     var body: some View {
-        HStack {
-            Text(title).role(.title)
-            Spacer()
+        SectionLabel(title) {
             Toggle("", isOn: $isOn)
                 .toggleStyle(.switch)
                 .labelsHidden()
@@ -290,7 +298,7 @@ struct ColorSwatch<Picker: View>: View {
                 .frame(width: 24, height: 24)
                 .overlay(Circle().strokeBorder(Color.primary.opacity(0.3), lineWidth: 1))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
         .accessibilityLabel("Select color")
         .popover(isPresented: $isShowingPicker, arrowEdge: .bottom) {
             picker()
@@ -417,6 +425,42 @@ struct SaturationSlider: View {
     }
 }
 
+/// Press and hover feedback for the app's own buttons.
+///
+/// Every custom control here is `.buttonStyle(.plain)`, which removes AppKit's
+/// highlight and puts nothing in its place: a preset chip was visually a label,
+/// and nothing happened between the click and the light changing — which over a
+/// LAN is long enough to click a second time.
+///
+/// Scale rather than a background change, because these four wrap four
+/// different shapes and one of them is a swatch showing the light's actual
+/// colour. Tinting that one would be the control lying about its own value.
+/// `0.96` on press; anything under `0.95` reads as a flinch.
+struct PressableButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Pressable(configuration: configuration)
+    }
+
+    /// Nested because hover needs `@State`, which a `ButtonStyle` cannot hold.
+    private struct Pressable: View {
+        let configuration: ButtonStyleConfiguration
+        @State private var isHovering = false
+
+        var body: some View {
+            configuration.label
+                .scaleEffect(scale)
+                .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+                .animation(.easeOut(duration: 0.12), value: isHovering)
+                .onHover { isHovering = $0 }
+        }
+
+        private var scale: CGFloat {
+            if configuration.isPressed { return 0.96 }
+            return isHovering ? 1.02 : 1
+        }
+    }
+}
+
 struct PillButton: View {
     let label: LocalizedStringKey
     let isSelected: Bool
@@ -431,7 +475,7 @@ struct PillButton: View {
                 .background(isSelected ? Color.accentColor : Theme.Fill.strong)
                 .clipShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
     }
 }
 
@@ -465,7 +509,7 @@ struct ScenePill<Preview: View>: View {
             .background(isActive ? Color.accentColor.opacity(0.25) : Theme.Fill.plain)
             .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.medium))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
         .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 }

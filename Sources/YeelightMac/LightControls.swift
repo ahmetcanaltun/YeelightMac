@@ -149,7 +149,7 @@ struct LightControls: View {
 
     private var mainLightSection: some View {
         VStack(spacing: Theme.Space.large) {
-            SectionHeader(title: "Display Light", isOn: Binding(
+            SectionHeader(title: "DISPLAY LIGHT", isOn: Binding(
                 get: { controller.state.isOn },
                 set: { controller.setPower($0) }
             ))
@@ -226,7 +226,7 @@ struct LightControls: View {
 
     private var ambilightSection: some View {
         VStack(spacing: Theme.Space.large) {
-            SectionHeader(title: "Ambilight", isOn: Binding(
+            SectionHeader(title: "AMBILIGHT", isOn: Binding(
                 get: { controller.state.backgroundIsOn },
                 set: { controller.setBackgroundPower($0) }
             ))
@@ -277,7 +277,7 @@ struct LightControls: View {
                                                   lineWidth: isSelected(index) ? 2 : 1)
                             )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableButtonStyle())
                     .accessibilityLabel("Section \(index + 1)")
                     .accessibilityAddTraits(isSelected(index) ? .isSelected : [])
                 }

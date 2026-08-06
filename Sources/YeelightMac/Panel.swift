@@ -260,6 +260,10 @@ private struct FooterLine: View {
         // from a device name, an already-localized status, and numbers.
         Text(line)
             .role(.caption)
+            // The line carries a percentage and a Kelvin value that change as
+            // the sliders move. Proportional digits are different widths, so
+            // 9 -> 10 -> 100 reflows the whole footer under the pointer.
+            .monospacedDigit()
             .accessibilityElement()
             .accessibilityLabel(line)
     }

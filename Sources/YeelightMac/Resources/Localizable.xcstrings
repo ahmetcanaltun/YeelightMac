@@ -65,6 +65,23 @@
         }
       }
     },
+    "AMBILIGHT": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AMBILIGHT"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ARKA IŞIK"
+          }
+        }
+      }
+    },
     "Add": {
       "localizations": {
         "en": {
@@ -685,6 +702,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "GÜN IŞIĞI"
+          }
+        }
+      }
+    },
+    "DISPLAY LIGHT": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DISPLAY LIGHT"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "EKRAN IŞIĞI"
           }
         }
       }
