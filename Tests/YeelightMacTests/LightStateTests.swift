@@ -175,3 +175,92 @@ final class SliderValueTests: XCTestCase {
     }
 }
 
+
+// MARK: - Arranging the panel
+
+@MainActor
+final class PanelLayoutTests: XCTestCase {
+
+    /// A domain of its own, so these do not read or overwrite the arrangement of
+    /// whoever is running the tests.
+    private func freshDefaults(_ name: String = #function) -> UserDefaults {
+        let suite = "PanelLayoutTests.\(name)"
+        UserDefaults.standard.removePersistentDomain(forName: suite)
+        return UserDefaults(suiteName: suite)!
+    }
+
+    func testSleepTimerStartsHiddenOnAFreshInstall() {
+        let layout = PanelLayout(defaults: freshDefaults())
+        XCTAssertTrue(layout.isHidden(.sleepTimer))
+        XCTAssertFalse(layout.isHidden(.presets))
+    }
+
+    func testTurningTheSleepTimerOnSurvivesARelaunch() {
+        // The distinction this exists for: "never arranged" has to fall back to
+        // the defaults, but "arranged to show everything" is an empty set and
+        // must not be mistaken for the same thing.
+        let defaults = freshDefaults()
+        let first = PanelLayout(defaults: defaults)
+        first.toggle(.sleepTimer)
+        XCTAssertTrue(first.isShowingEverything)
+
+        let second = PanelLayout(defaults: defaults)
+        XCTAssertFalse(second.isHidden(.sleepTimer))
+        XCTAssertTrue(second.isShowingEverything)
+    }
+
+    func testHidingAndShowingAPartOfASection() {
+        let layout = PanelLayout(defaults: freshDefaults())
+        layout.toggle(.mainTemperaturePresets)
+        XCTAssertTrue(layout.isHidden(.mainTemperaturePresets))
+        // The section it lives in is untouched.
+        XCTAssertFalse(layout.isHidden(.mainLight))
+
+        layout.toggle(.mainTemperaturePresets)
+        XCTAssertFalse(layout.isHidden(.mainTemperaturePresets))
+    }
+
+    func testShowEverythingClearsTheDefaultsToo() {
+        let layout = PanelLayout(defaults: freshDefaults())
+        layout.toggle(.presets)
+        layout.showEverything()
+        XCTAssertTrue(layout.isShowingEverything)
+        XCTAssertFalse(layout.isHidden(.sleepTimer))
+    }
+
+    func testEveryControlSectionHasAnElement() {
+        // The switch in the extension is exhaustive, so this is really checking
+        // that no two sections were given the same element by a copy-paste.
+        let elements = ControlSection.allCases.map(\.element.id)
+        XCTAssertEqual(Set(elements).count, ControlSection.allCases.count)
+    }
+
+    func testEffectIdentifiersDoNotCollide() {
+        let ids = DeviceEffect.allCases.map { PanelElement.deviceEffect($0).id }
+            + SegmentEffect.Pattern.allCases.map { PanelElement.livePattern($0).id }
+        XCTAssertEqual(Set(ids).count, ids.count)
+        // The two families share several names — fire, ocean, police — so the
+        // prefixes are what keeps a colour flow from being turned off by hiding
+        // the live pattern of the same name.
+        XCTAssertNotEqual(PanelElement.deviceEffect(.police).id,
+                          PanelElement.livePattern(.alternate).id)
+    }
+
+    // MARK: - The two surfaces
+
+    func testTheWindowIgnoresTheArrangement() {
+        let layout = PanelLayout(defaults: freshDefaults())
+        layout.toggle(.presets)
+        XCTAssertFalse(layout.shows(.presets, on: .popover))
+        XCTAssertTrue(layout.shows(.presets, on: .window),
+                      "the window is the copy with room and shows everything")
+    }
+
+    func testArrangingKeepsHiddenThingsOnScreenToBeSwitchedBackOn() {
+        let layout = PanelLayout(defaults: freshDefaults())
+        layout.toggle(.presets)
+        layout.isEditing = true
+        XCTAssertTrue(layout.shows(.presets, on: .popover))
+        XCTAssertTrue(layout.isHidden(.presets), "still off, just still reachable")
+    }
+}

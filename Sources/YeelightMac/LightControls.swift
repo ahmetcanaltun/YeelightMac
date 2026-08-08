@@ -22,6 +22,8 @@ struct LightControls: View {
     /// Daylight tracking outlives a device switch, so it lives on the app's
     /// view model rather than on the controller.
     @EnvironmentObject private var vm: AppViewModel
+    @EnvironmentObject private var layout: PanelLayout
+    @Environment(\.panelSurface) private var surface
 
     /// Which sections the caller wants. The window passes everything.
     var sections: Set<ControlSection> = Set(ControlSection.allCases)
@@ -54,11 +56,11 @@ struct LightControls: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.section) {
-            ForEach(visibleSections) { section in
-                if section != visibleSections.first {
+            ForEach(arrangedSections) { section in
+                if section != arrangedSections.first {
                     Divider().opacity(0.3)
                 }
-                view(for: section)
+                view(for: section).hideable(section.element)
             }
         }
         .onAppear(perform: syncFromDevice)
@@ -89,6 +91,11 @@ struct LightControls: View {
     }
 
     /// Requested sections, minus the ones this device has no hardware for.
+    ///
+    /// What the *user* turned off is not filtered here — ``Hideable`` does that,
+    /// because while the panel is being arranged a hidden section still has to
+    /// be on screen to be switched back on. Capability is different: a control
+    /// the light would reject has nothing to offer in either mode.
     private var visibleSections: [ControlSection] {
         ControlSection.allCases.filter { section in
             guard sections.contains(section) else { return false }
@@ -113,6 +120,22 @@ struct LightControls: View {
                 return controller.mainSupportsColorTemperature || controller.hasBackgroundLight
             }
         }
+    }
+
+    /// What actually goes on screen: capable sections, minus the ones turned off
+    /// — except while arranging, when a section that is off still has to be
+    /// reachable to be turned back on.
+    ///
+    /// Filtered here rather than left to ``Hideable`` because the dividers
+    /// between sections are drawn by this loop: a section that renders nothing
+    /// would still leave its separator behind.
+    private var arrangedSections: [ControlSection] {
+        visibleSections.filter { layout.shows($0.element, on: surface) }
+    }
+
+    /// The device's own colour flows, minus any turned off for this surface.
+    private var arrangedDeviceEffects: [DeviceEffect] {
+        DeviceEffect.allCases.filter { layout.shows(.deviceEffect($0), on: surface) }
     }
 
     @ViewBuilder
@@ -173,6 +196,7 @@ struct LightControls: View {
                             .foregroundColor(.secondary)
                             .accessibilityHidden(true)
                     }
+                    .hideable(.mainBrightness)
                 }
 
                 if controller.mainSupportsColorTemperature {
@@ -187,6 +211,7 @@ struct LightControls: View {
                             .accessibilityValue("\(Int(colorTemp)) Kelvin")
                             Text("6500K").role(.caption)
                         }
+                        .hideable(.mainColorTemperature)
 
                         HStack(spacing: Theme.Space.small) {
                             PillButton(label: "Warm", isSelected: Int(colorTemp) == 2700) {
@@ -202,6 +227,7 @@ struct LightControls: View {
                             }
                             .accessibilityHint("Set color temperature to 6500K")
                         }
+                        .hideable(.mainTemperaturePresets)
                     }
                 }
 
@@ -218,6 +244,7 @@ struct LightControls: View {
                             }
                         }
                     }
+                    .hideable(.mainColor)
                 }
             }
             .padding(.horizontal, Theme.Space.tight)
@@ -300,6 +327,7 @@ struct LightControls: View {
             Text("Colouring a section by hand stops screen matching or an effect — all three write the same sections.")
                 .role(.caption)
                 .fixedSize(horizontal: false, vertical: true)
+                .hideable(.segmentsHint)
         }
     }
 
@@ -511,7 +539,7 @@ struct LightControls: View {
             // take it directly rather than reaching through the controller —
             // otherwise the pills never light up.
             if controller.ambient.canRunEffects {
-                LiveEffects(ambient: controller.ambient)
+                LiveEffects(ambient: controller.ambient).hideable(.effectsLive)
             }
 
             VStack(alignment: .leading, spacing: Theme.Space.small) {
@@ -520,11 +548,16 @@ struct LightControls: View {
                 }
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())],
                           spacing: Theme.Space.medium) {
-                    ForEach(DeviceEffect.allCases) { effect in
+                    // Filtered rather than hidden in place: an empty cell in a
+                    // `LazyVGrid` still takes its slot, so a turned-off effect
+                    // would leave a hole in the grid rather than closing it up.
+                    ForEach(arrangedDeviceEffects) { effect in
                         ScenePill(name: effect.displayName, icon: effect.icon) {
                             controller.startEffect(effect.flow)
                         }
+                        .hideable(.deviceEffect(effect))
                     }
+                    // Not hideable: it is the way out of whatever is running.
                     ScenePill(name: "Stop", icon: "stop.circle") {
                         controller.stopEffect()
                     }
@@ -535,6 +568,7 @@ struct LightControls: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .hideable(.effectsOnTheLight)
         }
     }
 }
@@ -549,13 +583,22 @@ struct LiveEffects: View {
 
     @ObservedObject var ambient: AmbientSync
 
+    @EnvironmentObject private var layout: PanelLayout
+    @Environment(\.panelSurface) private var surface
+
+    /// See ``LightControls/arrangedDeviceEffects`` for why this filters rather
+    /// than letting each cell hide itself.
+    private var arrangedPatterns: [SegmentEffect.Pattern] {
+        SegmentEffect.Pattern.allCases.filter { layout.shows(.livePattern($0), on: surface) }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.small) {
             SectionLabel("LIVE")
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())],
                       spacing: Theme.Space.medium) {
-                ForEach(SegmentEffect.Pattern.allCases, id: \.self) { pattern in
+                ForEach(arrangedPatterns, id: \.self) { pattern in
                     ScenePill(name: pattern.displayName,
                               icon: pattern.icon,
                               isActive: isPlaying(pattern),
@@ -583,10 +626,11 @@ struct LiveEffects: View {
                                         : EffectSettingsStore.settings(for: pattern),
                                       zones: zones)
                     }
+                    .hideable(.livePattern(pattern))
                 }
             }
 
-            knobs
+            knobs.hideable(.effectsKnobs)
 
             Text(caption)
                 .role(.caption, tint: ambient.lastError == nil ? nil : .orange)

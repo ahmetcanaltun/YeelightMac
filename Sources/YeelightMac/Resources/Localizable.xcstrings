@@ -242,6 +242,23 @@
         }
       }
     },
+    "Arrange Panel…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrange Panel…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paneli Düzenle…"
+          }
+        }
+      }
+    },
     "Back": {
       "localizations": {
         "en": {
@@ -884,6 +901,23 @@
         }
       }
     },
+    "Done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bitti"
+          }
+        }
+      }
+    },
     "EFFECTS": {
       "localizations": {
         "en": {
@@ -1136,6 +1170,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Oyun"
+          }
+        }
+      }
+    },
+    "Hide this": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide this"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bunu gizle"
           }
         }
       }
@@ -2612,6 +2663,23 @@
         }
       }
     },
+    "Show all": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hepsini göster"
+          }
+        }
+      }
+    },
     "Show capabilities": {
       "localizations": {
         "en": {
@@ -2624,6 +2692,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yetenekleri göster"
+          }
+        }
+      }
+    },
+    "Show this": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show this"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bunu göster"
           }
         }
       }
@@ -2848,6 +2933,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kuyruk"
+          }
+        }
+      }
+    },
+    "Turn off what you don't use": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off what you don't use"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kullanmadıklarını kapat"
           }
         }
       }

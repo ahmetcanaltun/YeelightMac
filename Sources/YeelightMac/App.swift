@@ -85,6 +85,7 @@ struct YeelightMacApp: App {
     @StateObject private var settings = AppSettings.shared
     @StateObject private var router = PanelRouter()
     @StateObject private var presets = PresetStore()
+    @StateObject private var layout = PanelLayout()
 
     var body: some Scene {
         // Both scenes are the same panel. The window exists for people who would
@@ -95,6 +96,7 @@ struct YeelightMacApp: App {
                 .environmentObject(settings)
                 .environmentObject(router)
                 .environmentObject(presets)
+                .environmentObject(layout)
         }
         // The panel has one width and sizes its own height, so a resizable
         // window would only ever be a panel with empty space beside it.
@@ -109,6 +111,7 @@ struct YeelightMacApp: App {
                 .environmentObject(settings)
                 .environmentObject(router)
                 .environmentObject(presets)
+                .environmentObject(layout)
         } label: {
             MenuBarLabel(controller: appViewModel.controller)
         }

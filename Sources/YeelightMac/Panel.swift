@@ -54,6 +54,7 @@ struct PanelView: View {
     @EnvironmentObject var vm: AppViewModel
     @EnvironmentObject var router: PanelRouter
     @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject var layout: PanelLayout
     @Environment(\.openWindow) private var openWindow
 
     var isPopover = false
@@ -77,6 +78,10 @@ struct PanelView: View {
         }
         .frame(width: Panel.width)
         .background(.ultraThinMaterial)
+        // The one thing the two copies are allowed to disagree about. Set here
+        // rather than passed down, because the things that care about it are
+        // several layers in and none of the layers between have an opinion.
+        .environment(\.panelSurface, isPopover ? .popover : .window)
         .onDisappear(perform: panelClosed)
     }
 
@@ -118,6 +123,10 @@ struct PanelView: View {
     /// longer the app's to end — it survives quitting, which is the reason it
     /// was handed over.
     private func panelClosed() {
+        // Arranging is a mode, and a mode you left the panel in is one you have
+        // forgotten about by the time you open it again.
+        layout.isEditing = false
+
         guard !settings.keepEffectsWhenPanelCloses,
               let ambient = vm.controller?.ambient,
               ambient.isPlayingEffect else { return }
@@ -136,6 +145,7 @@ private struct PanelHeader: View {
 
     @EnvironmentObject var vm: AppViewModel
     @EnvironmentObject var router: PanelRouter
+    @EnvironmentObject var layout: PanelLayout
 
     var body: some View {
         HStack(spacing: Theme.Space.small) {
@@ -170,6 +180,16 @@ private struct PanelHeader: View {
             Button("Log…") { router.page = .log }
             Button("Settings…") { router.page = .settings }
             Divider()
+            // Only from the popover, and only from the light itself. The window
+            // shows everything by design, so there is nothing to arrange there —
+            // and nothing to arrange on a sub-page either, where starting the
+            // mode would drop the user somewhere they did not ask to be.
+            if isPopover {
+                Button("Arrange Panel…") {
+                    router.page = nil
+                    layout.isEditing = true
+                }
+            }
             Button("Refresh") { vm.controller?.refreshState() }
             if isPopover {
                 Button("Open Window") { onOpenWindow() }
@@ -302,8 +322,19 @@ private struct ControlsPage: View {
     @ObservedObject var controller: LightController
     @Binding var tab: PanelTab
 
+    @EnvironmentObject private var layout: PanelLayout
+    @Environment(\.panelSurface) private var surface
+
     var body: some View {
         VStack(spacing: 0) {
+            // Both copies share one `PanelLayout`, so the window has to check
+            // the surface as well — otherwise arranging the popover puts an
+            // editing bar on a window nobody asked to edit.
+            if surface == .popover && layout.isEditing {
+                PanelEditingBar()
+                Divider()
+            }
+
             if isReady {
                 LightLine(controller: controller)
                     .padding(.horizontal, Theme.Space.large)
