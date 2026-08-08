@@ -28,6 +28,14 @@ struct LightPreview: View {
     /// The line itself. The glow is drawn from this.
     var height: CGFloat = 4
 
+    /// Whether to draw the halo around the line.
+    ///
+    /// Off for the effect chips. A blur is the one thing here the GPU cannot
+    /// composite, and eight chips redrawing one twenty times a second is the
+    /// panel's largest cost by a wide margin — for a halo that, at chip height,
+    /// is mostly wider than the strip it surrounds.
+    var glow: Bool = true
+
     var body: some View {
         ZStack {
             // The unlit bar, so switching the light off leaves the shape in
@@ -35,10 +43,12 @@ struct LightPreview: View {
             Capsule().fill(Theme.Fill.plain)
 
             if !colors.isEmpty {
-                Capsule()
-                    .fill(gradient)
-                    .blur(radius: height * 1.5)
-                    .opacity(0.7 * lit)
+                if glow {
+                    Capsule()
+                        .fill(gradient)
+                        .blur(radius: height * 1.5)
+                        .opacity(0.7 * lit)
+                }
                 Capsule()
                     .fill(gradient)
                     .opacity(0.35 + 0.65 * lit)
@@ -103,10 +113,11 @@ struct EffectPreview: View {
             // it would play in, it just holds still — which also takes eight
             // twenty-a-second redraws off the panel.
             LightPreview(colors: colors(at: Date(timeIntervalSinceReferenceDate: Self.stillFrame)),
-                         height: height)
+                         height: height,
+                         glow: false)
         } else {
             TimelineView(.animation(minimumInterval: Self.frameRate)) { context in
-                LightPreview(colors: colors(at: context.date), height: height)
+                LightPreview(colors: colors(at: context.date), height: height, glow: false)
             }
         }
     }

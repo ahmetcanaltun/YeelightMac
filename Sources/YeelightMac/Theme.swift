@@ -59,6 +59,20 @@ enum Theme {
         static let strong = Color.primary.opacity(0.12)
     }
 
+    /// The one hairline.
+    ///
+    /// There were three opacities doing this job — a swatch at 0.3, a preview
+    /// and a segment at 0.2 — which is three answers to one question. Derived
+    /// from `.primary` for the same reason as ``Fill``: a hardcoded grey would
+    /// not invert with the appearance, and a *tinted* near-black picks up the
+    /// colour underneath and reads as dirt along the edge.
+    ///
+    /// This is for edges that only give a shape its boundary. A border that says
+    /// something — selected, focused — is a colour, not this.
+    enum Stroke {
+        static let hairline = Color.primary.opacity(0.2)
+    }
+
     /// The five things text is ever doing in this app.
     ///
     /// Named for the job rather than the size, so a view asks for "a caption"

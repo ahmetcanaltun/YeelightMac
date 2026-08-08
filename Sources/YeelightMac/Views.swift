@@ -154,7 +154,7 @@ struct DaylightSection: View {
                     Circle()
                         .fill(Color(packedRGB: ColorConversion.rgb(kelvin: kelvin)))
                         .frame(width: 18, height: 18)
-                        .overlay(Circle().strokeBorder(Color.primary.opacity(0.2), lineWidth: 1))
+                        .overlay(Circle().strokeBorder(Theme.Stroke.hairline, lineWidth: 1))
                         .accessibilityHidden(true)
 
                     Text(verbatim: "\(kelvin) K").role(.body)
@@ -361,7 +361,13 @@ struct ColorSwatch<Picker: View>: View {
             Circle()
                 .fill(Color(hue: hue, saturation: saturation, brightness: 1))
                 .frame(width: 24, height: 24)
-                .overlay(Circle().strokeBorder(Color.primary.opacity(0.3), lineWidth: 1))
+                .overlay(Circle().strokeBorder(Theme.Stroke.hairline, lineWidth: 1))
+                // Drawn at 24 and pressed at 32. The extra ring is on the
+                // trailing side of a row that has the room, so it does not run
+                // into the slider it sits beside — two hit areas that overlap
+                // are worse than one that is small.
+                .frame(width: 32, height: 32)
+                .contentShape(Circle())
         }
         .buttonStyle(PressableButtonStyle())
         .accessibilityLabel("Select color")
@@ -397,7 +403,7 @@ struct ColorPickerBody: View {
                 .fill(Color(hue: hue, saturation: saturation, brightness: 1))
                 .frame(height: 40)
                 .overlay(RoundedRectangle(cornerRadius: Theme.Radius.medium)
-                    .strokeBorder(Color.primary.opacity(0.2), lineWidth: 1))
+                    .strokeBorder(Theme.Stroke.hairline, lineWidth: 1))
         }
         .padding()
         .frame(width: 220)
@@ -419,8 +425,10 @@ struct HueSlider: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
-                // Rainbow background
-                RoundedRectangle(cornerRadius: 8)
+                // A capsule, not a rounded rectangle: the thumb is a circle,
+                // and a track with a fixed 8pt radius is less round than the
+                // thing sliding along it at every height this is used at.
+                Capsule()
                     .fill(rainbowGradient)
 
                 // Thumb
@@ -444,8 +452,8 @@ struct SaturationSlider: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
-                // Saturation gradient (white to full color)
-                RoundedRectangle(cornerRadius: 8)
+                // Capsule for the same reason as the hue track above.
+                Capsule()
                     .fill(
                         LinearGradient(
                             colors: [

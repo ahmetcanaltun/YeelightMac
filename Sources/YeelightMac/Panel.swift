@@ -336,9 +336,17 @@ private struct ControlsPage: View {
                 VStack(spacing: Theme.Space.large) {
                     if let error = controller.lastError {
                         ErrorBanner(message: error)
+                            // It used to appear between one frame and the next
+                            // and shove the controls down under the pointer,
+                            // often while a slider was being let go of. Softer
+                            // going than coming, and from the edge it belongs to.
+                            .transition(.asymmetric(
+                                insertion: .move(edge: .top).combined(with: .opacity),
+                                removal: .opacity))
                     }
                     LightControls(controller: controller, sections: tab.sections)
                 }
+                .animation(.easeOut(duration: 0.2), value: controller.lastError)
                 .padding(.horizontal, Theme.Space.large)
                 .padding(.bottom, Theme.Space.large)
             }
@@ -431,9 +439,17 @@ private struct SubPage<Content: View>: View {
         VStack(spacing: 0) {
             HStack(spacing: Theme.Space.small) {
                 Button { router.page = nil } label: {
+                    // `.headline` to match the title beside it: an SF Symbol
+                    // takes its weight from the font, so a chevron left at the
+                    // default body weight reads as a hairline next to semibold.
+                    // The frame is hit area only — the glyph is a third of it,
+                    // and this is the panel's most used control.
                     Image(systemName: "chevron.left")
+                        .font(.headline)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle())
                 .accessibilityLabel("Back")
 
                 Text(title).role(.title)

@@ -273,7 +273,7 @@ struct LightControls: View {
                             .overlay(
                                 RoundedRectangle(cornerRadius: Theme.Radius.small)
                                     .strokeBorder(isSelected(index) ? Color.accentColor
-                                                                    : Color.primary.opacity(0.2),
+                                                                    : Theme.Stroke.hairline,
                                                   lineWidth: isSelected(index) ? 2 : 1)
                             )
                     }
@@ -427,7 +427,7 @@ struct LightControls: View {
             Button("Save", action: commitName)
                 .disabled(presetName.trimmingCharacters(in: .whitespaces).isEmpty)
             Button("Cancel") { isNaming = false }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle())
                 .role(.caption)
         }
     }
