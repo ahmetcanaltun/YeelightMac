@@ -433,6 +433,7 @@ private struct LightLine: View {
             // where the line actually is instead of jumping to catch up.
             .animation(.spring(duration: 0.4, bounce: 0), value: controller.state.segmentColors)
             .animation(.spring(duration: 0.4, bounce: 0), value: brightness)
+            .animation(.spring(duration: 0.4, bounce: 0), value: controller.state.colorTemperature)
     }
 
     private var colors: [Color] {
@@ -442,10 +443,14 @@ private struct LightLine: View {
         if controller.state.backgroundIsOn, let rgb = controller.state.backgroundRGB {
             return [Color(packedRGB: rgb)]
         }
-        // White stands in for the main light's colour temperature. Turning
-        // Kelvin into a colour is a conversion the app does not have yet; it
-        // arrives with daylight tracking, and this line gets it for free.
-        return [.white]
+        // The main light's own colour: a bulb's RGB where it has one, and
+        // otherwise its colour temperature drawn as the colour it is — the
+        // same conversion the Daylight section uses, so 2700 K reads as warm
+        // here too instead of as a white line.
+        if controller.mainSupportsColor, let rgb = controller.state.rgb {
+            return [Color(packedRGB: rgb)]
+        }
+        return [Color(packedRGB: ColorConversion.rgb(kelvin: controller.state.colorTemperature))]
     }
 
     private var brightness: Double {

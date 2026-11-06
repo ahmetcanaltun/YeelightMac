@@ -82,6 +82,22 @@
         }
       }
     },
+    "Accessibility is off": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accessibility is off"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erişilebilirlik kapalı"
+          }
+        }
+      }
+    },
     "Add": {
       "localizations": {
         "en": {
@@ -335,6 +351,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parlaklık"
+          }
+        }
+      }
+    },
+    "Brightness curve": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brightness curve"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parlaklık eğrisi"
           }
         }
       }
@@ -1174,6 +1206,22 @@
         }
       }
     },
+    "Global keyboard shortcuts": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Global keyboard shortcuts"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genel klavye kısayolları"
+          }
+        }
+      }
+    },
     "Hide this": {
       "extractionState": "manual",
       "localizations": {
@@ -1187,6 +1235,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bunu gizle"
+          }
+        }
+      }
+    },
+    "How far screen matching pulls colour away from grey.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How far screen matching pulls colour away from grey."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekran eşlemenin rengi griden ne kadar uzaklaştıracağı."
           }
         }
       }
@@ -1459,6 +1523,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Günlük…"
+          }
+        }
+      }
+    },
+    "Lower lifts a mostly dark or grey desktop instead of leaving the light dim.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lower lifts a mostly dark or grey desktop instead of leaving the light dim."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düşük değer, çoğunlukla koyu ya da gri bir masaüstünde ışığı sönük bırakmak yerine aydınlatır."
           }
         }
       }
@@ -2359,6 +2439,22 @@
         }
       }
     },
+    "Screen match": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen match"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekran eşleme"
+          }
+        }
+      }
+    },
     "Search again": {
       "localizations": {
         "en": {
@@ -3099,6 +3195,22 @@
         }
       }
     },
+    "Without it the shortcuts still work while this app's own window is in front.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without it the shortcuts still work while this app's own window is in front."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İzin olmadan da kısayollar bu uygulamanın kendi penceresi öndeyken çalışır."
+          }
+        }
+      }
+    },
     "Work": {
       "localizations": {
         "en": {
@@ -3143,6 +3255,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "YeelightMac ekranınızı eşleştirmek için Ekran Kaydı izni gerektiriyor."
+          }
+        }
+      }
+    },
+    "macOS only passes keystrokes meant for other apps to an app allowed under Accessibility. Grant it in Privacy & Security; the shortcuts start working as soon as you do.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS only passes keystrokes meant for other apps to an app allowed under Accessibility. Grant it in Privacy & Security; the shortcuts start working as soon as you do."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS başka uygulamalara giden tuş vuruşlarını yalnızca Erişilebilirlik altında izin verilmiş bir uygulamaya iletir. Gizlilik ve Güvenlik'ten izin ver; kısayollar izin verdiğin anda çalışmaya başlar."
+          }
+        }
+      }
+    },
+    "⌃⌥⌘L toggles the light, ⌃⌥⌘↑ and ⌃⌥⌘↓ step brightness, ⌃⌥⌘E replays the last effect — from anywhere, not only with the panel open.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "⌃⌥⌘L toggles the light, ⌃⌥⌘↑ and ⌃⌥⌘↓ step brightness, ⌃⌥⌘E replays the last effect — from anywhere, not only with the panel open."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "⌃⌥⌘L ışığı açıp kapatır, ⌃⌥⌘↑ ve ⌃⌥⌘↓ parlaklığı adım adım değiştirir, ⌃⌥⌘E son efekti yeniden oynatır — panel açık olmasa da her yerden."
           }
         }
       }

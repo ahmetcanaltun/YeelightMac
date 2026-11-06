@@ -61,6 +61,8 @@ struct PermissionCard: View {
             string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")
         static let localNetwork = URL(
             string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork")
+        static let accessibility = URL(
+            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
     }
 }
 

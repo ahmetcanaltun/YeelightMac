@@ -69,6 +69,7 @@ final class AppViewModel: ObservableObject {
         observeSleep()
         observeTermination()
         observeDaylightSetting()
+        observeGlobalHotkeysSetting()
     }
 
     deinit {
@@ -305,6 +306,42 @@ final class AppViewModel: ObservableObject {
                 following == true ? self?.daylight.start() : self?.daylight.stop()
             }
             .store(in: &cancellables)
+    }
+
+    // MARK: - Global hotkeys
+
+    private var globalHotkeys: GlobalHotkeys?
+
+    /// Starts and stops the chord with its setting, so turning it off actually
+    /// releases the monitors rather than leaving them listening unused.
+    private func observeGlobalHotkeysSetting() {
+        AppSettings.shared.$globalHotkeysEnabled
+            .sink { [weak self] enabled in
+                enabled == true ? self?.startGlobalHotkeys() : self?.stopGlobalHotkeys()
+            }
+            .store(in: &cancellables)
+    }
+
+    private func startGlobalHotkeys() {
+        globalHotkeys = GlobalHotkeys(
+            onTogglePower: { [weak self] in
+                guard let controller = self?.controller else { return }
+                controller.setPower(!controller.state.isOn)
+            },
+            onBrightnessUp: { [weak self] in self?.stepBrightness(by: 10) },
+            onBrightnessDown: { [weak self] in self?.stepBrightness(by: -10) },
+            onReplayLastEffect: { [weak self] in
+                guard let ambient = self?.controller?.ambient, ambient.canRunEffects else { return }
+                ambient.play(ambient.effect)
+            }
+        )
+    }
+
+    private func stopGlobalHotkeys() { globalHotkeys = nil }
+
+    private func stepBrightness(by delta: Int) {
+        guard let controller, controller.mainSupportsBrightness, controller.state.isOn else { return }
+        controller.setBrightness(min(100, max(1, controller.state.brightness + delta)))
     }
 
     /// Hands the device's connection slot back on the way out.

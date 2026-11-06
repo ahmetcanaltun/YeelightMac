@@ -195,12 +195,6 @@ final class DaylightTracker: ObservableObject {
         activity = .off
     }
 
-    /// Called when the light has just been switched on.
-    ///
-    /// The first switch-on of a day is the moment worth acting on, and it is
-    /// also the one that cannot be caught while the app is closed — a lamp
-    /// switched on by its own button with nothing watching arrives at whatever
-    /// it was left at. An accepted limit.
     /// Called when a colour or temperature was set by hand.
     ///
     /// A clock has no business overwriting a choice somebody just made, so it
@@ -214,6 +208,12 @@ final class DaylightTracker: ObservableObject {
         logger.info("Daylight stood down: the colour was set by hand")
     }
 
+    /// Called when the light has just been switched on.
+    ///
+    /// The first switch-on of a day is the moment worth acting on, and it is
+    /// also the one that cannot be caught while the app is closed — a lamp
+    /// switched on by its own button with nothing watching arrives at whatever
+    /// it was left at. An accepted limit.
     func lightSwitchedOn() {
         pausedByHand = false
         let today = Calendar.current.startOfDay(for: Date())

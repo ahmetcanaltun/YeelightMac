@@ -46,11 +46,19 @@ enum ScreenColorMath {
 
     /// How strongly the average is pushed away from grey. Screen averages are
     /// naturally desaturated; without this the light is nearly always white.
+    /// Default for the user-adjustable slider in Settings — see `AppSettings`.
     static let saturationBoost = 1.6
+    static let saturationRange: ClosedRange<Double> = 1.0...3.0
 
     /// Never send pure black: the device reads it as "off" rather than as a
     /// colour, and a dark scene should dim the light, not extinguish it.
     static let minimumLevel = 0.04
+
+    /// Bends the brightness curve `pack` sends. Below 1 lifts mid-tones — the
+    /// point of the slider, since most desktops average out dim and grey — above
+    /// 1 adds contrast. 1 is the identity and matches the behaviour before this
+    /// existed.
+    static let gammaRange: ClosedRange<Double> = 0.4...2.5
 
     /// sRGB byte -> linear. 256 entries beats calling `pow` a few thousand
     /// times a frame.
@@ -59,9 +67,16 @@ enum ScreenColorMath {
         return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
     }
 
-    /// Linear mean -> the packed colour to send, saturation boosted and
-    /// luminance folded in.
-    static func pack(_ mean: (r: Double, g: Double, b: Double)) -> Int {
+    /// Linear mean -> the packed colour to send, saturation boosted, brightness
+    /// curved and luminance folded in.
+    ///
+    /// - Parameters:
+    ///   - saturationBoost: how strongly to pull the average away from grey.
+    ///   - gamma: exponent applied to the brightness this sends. 1 leaves it
+    ///     unchanged; below 1 lifts dim scenes, above 1 adds contrast.
+    static func pack(_ mean: (r: Double, g: Double, b: Double),
+                     saturationBoost: Double = Self.saturationBoost,
+                     gamma: Double = 1) -> Int {
         var red = encode(mean.r)
         var green = encode(mean.g)
         var blue = encode(mean.b)
@@ -82,7 +97,8 @@ enum ScreenColorMath {
         }
 
         let level = max(minimumLevel, peak)
-        let gain = level / peak
+        let curved = gamma == 1 ? level : pow(level, gamma)
+        let gain = curved / peak
         return (byte(red * gain) << 16) | (byte(green * gain) << 8) | byte(blue * gain)
     }
 
@@ -138,6 +154,27 @@ final class ScreenSampler: NSObject, @unchecked Sendable {
     /// `queue`.
     private var topFraction = 1.0
 
+    /// The user's taste, as set on the Settings page. Only touched on `queue`;
+    /// see ``ScreenColorMath/pack(_:saturationBoost:gamma:)``.
+    private var saturationBoost = ScreenColorMath.saturationBoost
+    private var gamma = 1.0
+
+    /// Changes how frames are packed, from the next frame on.
+    ///
+    /// Separate from ``start(interval:zones:topFraction:)`` so a slider moved
+    /// while the light is following the screen shows up on the wall at once,
+    /// rather than on the next start — taste is only judgeable live.
+    func setTaste(saturationBoost: Double, gamma: Double) {
+        let saturationRange = ScreenColorMath.saturationRange
+        let gammaRange = ScreenColorMath.gammaRange
+        let boost = min(max(saturationBoost, saturationRange.lowerBound), saturationRange.upperBound)
+        let curve = min(max(gamma, gammaRange.lowerBound), gammaRange.upperBound)
+        queue.async {
+            self.saturationBoost = boost
+            self.gamma = curve
+        }
+    }
+
     /// Starts capturing and yields a colour per captured frame.
     ///
     /// - Parameters:
@@ -148,6 +185,9 @@ final class ScreenSampler: NSObject, @unchecked Sendable {
     ///     colour. Zero for devices that can only show one colour.
     ///   - topFraction: how much of the screen, from the top, to average. Use
     ///     less than the whole for a light mounted above the display.
+    ///
+    /// Colour taste is not a parameter: it is set with
+    /// ``setTaste(saturationBoost:gamma:)`` and outlives a run.
     func start(interval: Duration, zones: Int = 0,
                topFraction: Double = 1) async throws -> AsyncStream<ScreenColor> {
         stop()
@@ -258,8 +298,11 @@ extension ScreenSampler: SCStreamOutput {
             averagedZones = zip(averagedZones, frame.zones).map { blend($1, into: $0) }
         }
 
-        continuation?.yield(ScreenColor(rgb: ScreenColorMath.pack(blended),
-                                        zones: averagedZones.map(ScreenColorMath.pack)))
+        continuation?.yield(ScreenColor(
+            rgb: ScreenColorMath.pack(blended, saturationBoost: saturationBoost, gamma: gamma),
+            zones: averagedZones.map {
+                ScreenColorMath.pack($0, saturationBoost: saturationBoost, gamma: gamma)
+            }))
     }
 
     private func blend(_ new: (r: Double, g: Double, b: Double),

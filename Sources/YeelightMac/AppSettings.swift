@@ -31,6 +31,9 @@ final class AppSettings: ObservableObject {
         static let followDaylight = "settings.followDaylight"
         static let dayHour = "settings.daylight.dayHour"
         static let nightHour = "settings.daylight.nightHour"
+        static let screenSaturation = "settings.screenMatch.saturation"
+        static let screenGamma = "settings.screenMatch.gamma"
+        static let globalHotkeys = "settings.globalHotkeys"
         /// Read by the system, not by us. Setting it for our own defaults domain
         /// overrides the language *for this app only*.
         static let languages = "AppleLanguages"
@@ -122,6 +125,28 @@ final class AppSettings: ObservableObject {
         }
     }
 
+    /// How strongly screen matching pulls the sampled colour away from grey.
+    /// Screen averages are naturally desaturated, so the default already boosts
+    /// this; the slider is for taste beyond that. See ``ScreenColorMath``.
+    @Published var screenMatchSaturation: Double {
+        didSet { UserDefaults.standard.set(screenMatchSaturation, forKey: Key.screenSaturation) }
+    }
+
+    /// Bends the brightness curve screen matching sends. 1 is unchanged; below 1
+    /// lifts a mostly dark or grey desktop instead of leaving the light dim.
+    @Published var screenMatchGamma: Double {
+        didSet { UserDefaults.standard.set(screenMatchGamma, forKey: Key.screenGamma) }
+    }
+
+    /// Whether ⌃⌥⌘L / E / ↑ / ↓ reach the light from anywhere on the Mac.
+    ///
+    /// Off by default: this claims a chord system-wide the moment it is on,
+    /// and that is not something to start doing on the user's Mac without
+    /// being asked, unlike a setting that only changes what the light does.
+    @Published var globalHotkeysEnabled: Bool {
+        didSet { UserDefaults.standard.set(globalHotkeysEnabled, forKey: Key.globalHotkeys) }
+    }
+
     /// Whether an effect generated here keeps running once the panel is closed.
     ///
     /// Only applies to *our* effects. A colour flow handed to the device is the
@@ -179,6 +204,10 @@ final class AppSettings: ObservableObject {
             schedule.nightHour = night
         }
         daylight = schedule
+        screenMatchSaturation =
+            defaults.object(forKey: Key.screenSaturation) as? Double ?? ScreenColorMath.saturationBoost
+        screenMatchGamma = defaults.object(forKey: Key.screenGamma) as? Double ?? 1.0
+        globalHotkeysEnabled = defaults.object(forKey: Key.globalHotkeys) as? Bool ?? false
         launchAtLogin = SMAppService.mainApp.status == .enabled
 
         // The system writes this key too, with the full list of languages the

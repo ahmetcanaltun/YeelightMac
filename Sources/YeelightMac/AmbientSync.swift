@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Combine
 import YeelightKit
 import os.log
 
@@ -126,9 +127,22 @@ final class AmbientSync: ObservableObject {
     private var session: YeelightMusicSession?
     private var udpSession: YeelightUDPSession?
 
+    private var cancellables: Set<AnyCancellable> = []
+
     init(device: YeelightDevice, connection: YeelightConnection) {
         self.device = device
         self.connection = connection
+
+        // Followed for the object's whole life rather than read at start, so
+        // moving a slider in Settings reaches a run already in progress.
+        // `CombineLatest` fires once straight away, which seeds the sampler.
+        let settings = AppSettings.shared
+        settings.$screenMatchSaturation
+            .combineLatest(settings.$screenMatchGamma)
+            .sink { [sampler] saturation, gamma in
+                sampler.setTaste(saturationBoost: saturation, gamma: gamma)
+            }
+            .store(in: &cancellables)
     }
 
     deinit {
@@ -375,11 +389,6 @@ final class AmbientSync: ObservableObject {
         }
     }
 
-    /// Returns a live music session, or `nil` when this device has none and the
-    /// paced path should be used instead.
-    ///
-    /// A device that advertises music mode but never dials back is not fatal —
-    /// falling back is better than refusing to sync at all.
     /// Opens the UDP channel, or returns nil when this device has none.
     ///
     /// Failing to open it is never fatal: everything still works over the
@@ -397,6 +406,11 @@ final class AmbientSync: ObservableObject {
         }
     }
 
+    /// Returns a live music session, or `nil` when this device has none and the
+    /// paced path should be used instead.
+    ///
+    /// A device that advertises music mode but never dials back is not fatal —
+    /// falling back is better than refusing to sync at all.
     private func startMusicSessionIfSupported() async throws -> YeelightMusicSession? {
         guard device.supports(.setMusic) else { return nil }
 
@@ -505,3 +519,4 @@ private extension Duration {
         Double(components.seconds) + Double(components.attoseconds) / 1e18
     }
 }
+

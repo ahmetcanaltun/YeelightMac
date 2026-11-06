@@ -7,7 +7,7 @@ import SwiftUI
 
 /// Preferences, as a sub-page of the panel.
 ///
-/// Three switches, each with a line saying what it costs. Devices are not here:
+/// Each setting carries a line saying what it costs. Devices are not here:
 /// they have their own page, and two lists of the same thing is one too many.
 struct SettingsPage: View {
     @EnvironmentObject var settings: AppSettings
@@ -31,6 +31,8 @@ struct SettingsPage: View {
 
                 daylight
 
+                screenMatch
+
                 setting("Follow the Mac to sleep",
                         note: "Switch the light off when the screens sleep, and back on when they wake. Only what was on comes back on.",
                         isOn: $settings.followSleep)
@@ -42,11 +44,35 @@ struct SettingsPage: View {
                 setting("Keep effects running",
                         note: "Effects generated here keep playing after the panel closes. Effects handed to the light itself always do — they outlive the app.",
                         isOn: $settings.keepEffectsWhenPanelCloses)
+
+                setting("Global keyboard shortcuts",
+                        note: "⌃⌥⌘L toggles the light, ⌃⌥⌘↑ and ⌃⌥⌘↓ step brightness, ⌃⌥⌘E replays the last effect — from anywhere, not only with the panel open.",
+                        isOn: $settings.globalHotkeysEnabled)
+
+                if settings.globalHotkeysEnabled && !hotkeysTrusted {
+                    PermissionCard(
+                        title: "Accessibility is off",
+                        message: "macOS only passes keystrokes meant for other apps to an app allowed under Accessibility. Grant it in Privacy & Security; the shortcuts start working as soon as you do.",
+                        settings: PermissionCard.Pane.accessibility,
+                        alternative: "Without it the shortcuts still work while this app's own window is in front.")
+                }
             }
             .padding(Theme.Space.large)
         }
-        .onAppear { settings.refreshLaunchAtLogin() }
+        .onAppear {
+            settings.refreshLaunchAtLogin()
+            hotkeysTrusted = GlobalHotkeys.isTrusted
+        }
+        // The system sends nothing when the permission changes, so the card
+        // asks again while it is on screen rather than waiting to be reopened.
+        .onReceive(trustTick) { _ in
+            guard settings.globalHotkeysEnabled else { return }
+            hotkeysTrusted = GlobalHotkeys.isTrusted
+        }
     }
+
+    @State private var hotkeysTrusted = true
+    private let trustTick = Timer.publish(every: 2, on: .main, in: .common).autoconnect()
 
     private var language: some View {
         VStack(alignment: .leading, spacing: Theme.Space.tight) {
@@ -105,6 +131,46 @@ struct SettingsPage: View {
                 Text("Right now: \(settings.daylight.kelvin(at: Date())) K")
                     .role(.caption)
             }
+        }
+    }
+
+    /// Screen matching's own taste knobs. Shown always, not only while it is
+    /// running — it is Effects that starts and stops it. A run in progress
+    /// picks a change up on its next frame, so the light is the preview.
+    private var screenMatch: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.medium) {
+            Text("Screen match").role(.body)
+
+            colorSlider("Saturation",
+                        note: "How far screen matching pulls colour away from grey.",
+                        value: $settings.screenMatchSaturation,
+                        range: ScreenColorMath.saturationRange)
+
+            colorSlider("Brightness curve",
+                        note: "Lower lifts a mostly dark or grey desktop instead of leaving the light dim.",
+                        value: $settings.screenMatchGamma,
+                        range: ScreenColorMath.gammaRange)
+        }
+    }
+
+    private func colorSlider(_ title: LocalizedStringKey,
+                             note: LocalizedStringKey,
+                             value: Binding<Double>,
+                             range: ClosedRange<Double>) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Space.tight) {
+            HStack(spacing: Theme.Space.small) {
+                Text(title).role(.caption)
+                Spacer(minLength: 0)
+                Text(value.wrappedValue, format: .number.precision(.fractionLength(1)))
+                    .role(.caption)
+                    .monospacedDigit()
+            }
+            Slider(value: value, in: range)
+                .controlSize(.small)
+                .accessibilityLabel(title)
+            Text(note)
+                .role(.caption)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
