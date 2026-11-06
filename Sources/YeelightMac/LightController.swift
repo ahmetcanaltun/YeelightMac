@@ -122,9 +122,18 @@ final class LightController: ObservableObject {
         // effect, and screen matching — and only one record of what they wrote
         // is worth keeping. The other two go through `ambient`, so its frames
         // are mirrored here rather than the UI having to ask both.
-        ambient.$previewColors
-            .filter { !$0.isEmpty }
-            .sink { [weak self] colors in self?.state.segmentColors = colors }
+        //
+        // Mirrored when a run ends rather than per frame: writing `state` five
+        // times a second rebuilt every view observing this controller for as
+        // long as an effect ran. While one runs, the light line reads the
+        // frames from `ambient.frame` directly.
+        ambient.$isRunning
+            .removeDuplicates()
+            .filter { !$0 }
+            .sink { [weak self, weak ambient] _ in
+                guard let self, let colors = ambient?.previewColors, !colors.isEmpty else { return }
+                self.state.segmentColors = colors
+            }
             .store(in: &cancellables)
     }
 

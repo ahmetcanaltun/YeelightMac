@@ -336,7 +336,7 @@ private struct ControlsPage: View {
             }
 
             if isReady {
-                LightLine(controller: controller)
+                LightLine(controller: controller, frame: controller.ambient.frame)
                     .padding(.horizontal, Theme.Space.large)
                     .padding(.top, Theme.Space.medium)
 
@@ -424,6 +424,9 @@ private struct ControlsPage: View {
 /// of a bar that may currently be three different colours.
 private struct LightLine: View {
     @ObservedObject var controller: LightController
+    /// The frames of a running effect or screen match, which reach here
+    /// without going through `controller.state`.
+    @ObservedObject var frame: PreviewFrame
 
     var body: some View {
         LightPreview(colors: colors, brightness: brightness)
@@ -431,14 +434,30 @@ private struct LightLine: View {
             // effect — while this drawing of it used to cut. A spring rather
             // than a fixed curve so a colour changed mid-fade carries on from
             // where the line actually is instead of jumping to catch up.
-            .animation(.spring(duration: 0.4, bounce: 0), value: controller.state.segmentColors)
+            //
+            // Not while an effect or screen matching is streaming, though: those
+            // publish a frame every 200 ms, so a 0.4 s spring restarted every
+            // 200 ms never settles, and an unsettled animation redraws the line
+            // and its blur — and lays out the whole panel — at the display's
+            // full refresh rate. Measured at 45-50% CPU for as long as an
+            // effect ran with the panel open.
+            .animation(controller.ambient.isRunning ? nil : .spring(duration: 0.4, bounce: 0),
+                       value: sections)
             .animation(.spring(duration: 0.4, bounce: 0), value: brightness)
             .animation(.spring(duration: 0.4, bounce: 0), value: controller.state.colorTemperature)
     }
 
+    /// What the sections show: the live frame while something streams, the
+    /// recorded state otherwise.
+    private var sections: [Int] {
+        controller.ambient.isRunning && !frame.colors.isEmpty
+            ? frame.colors
+            : controller.state.segmentColors
+    }
+
     private var colors: [Color] {
-        if !controller.state.segmentColors.isEmpty {
-            return controller.state.segmentColors.map(Color.init(packedRGB:))
+        if !sections.isEmpty {
+            return sections.map(Color.init(packedRGB:))
         }
         if controller.state.backgroundIsOn, let rgb = controller.state.backgroundRGB {
             return [Color(packedRGB: rgb)]

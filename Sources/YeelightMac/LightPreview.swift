@@ -82,6 +82,15 @@ struct LightPreview: View {
 /// device is driven with, at the same speed — so the preview cannot drift from
 /// what the light will do. Representative colours picked by hand start lying
 /// the first time a palette changes.
+///
+/// Animated by Core Animation, not by SwiftUI. A `TimelineView` per chip cost
+/// a fifth to a half of a CPU core for as long as the Effects tab was open:
+/// on macOS every SwiftUI update, however small, re-renders the whole hosting
+/// window, and eight animated chips meant a dozen of those a second. Here the
+/// frames are computed once per effect and handed to the render server as one
+/// looping keyframe animation, so the app does no work per frame at all — and
+/// a covered or minimised window costs nothing, because the render server does
+/// not draw what nobody can see.
 struct EffectPreview: View {
 
     let effect: SegmentEffect
@@ -93,38 +102,127 @@ struct EffectPreview: View {
 
     var height: CGFloat = 8
 
-    /// Twenty frames a second: fast enough to read as motion, and unlike the
-    /// display-linked default it does not put eight of these on a 120 Hz timer
-    /// for a strip of pixels. The schedule stops on its own when the view goes
-    /// off screen, which is what keeps a closed panel from animating.
-    private static let frameRate = 1.0 / 20.0
-
-    /// A frame far enough into the cycle that every pattern has something to
-    /// show. At zero a comet has not left the first section yet, so the chip
-    /// would preview as one lit block.
-    private static let stillFrame: TimeInterval = 1.5
-
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        if reduceMotion {
-            // Not nothing: reduced motion asks for a gentler equivalent, not for
-            // the information to be withheld. The chip still shows the palette
-            // it would play in, it just holds still — which also takes eight
-            // twenty-a-second redraws off the panel.
-            LightPreview(colors: colors(at: Date(timeIntervalSinceReferenceDate: Self.stillFrame)),
-                         height: height,
-                         glow: false)
-        } else {
-            TimelineView(.animation(minimumInterval: Self.frameRate)) { context in
-                LightPreview(colors: colors(at: context.date), height: height, glow: false)
-            }
+        ZStack {
+            Capsule().fill(Theme.Fill.plain)
+            // Not nothing under reduced motion: it asks for a gentler
+            // equivalent, not for the information to be withheld. The chip
+            // still shows the palette it would play in, it just holds still.
+            EffectStrip(effect: effect, zones: zones, animated: !reduceMotion)
+                .clipShape(Capsule())
         }
+        .frame(height: height)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A gradient layer whose colours are animated by the render server.
+private struct EffectStrip: NSViewRepresentable {
+    let effect: SegmentEffect
+    let zones: Int
+    let animated: Bool
+
+    func makeNSView(context: Context) -> StripView { StripView() }
+
+    func updateNSView(_ view: StripView, context: Context) {
+        view.show(effect, zones: zones, animated: animated)
     }
 
-    private func colors(at date: Date) -> [Color] {
-        effect.colors(zones: zones, at: date.timeIntervalSinceReferenceDate)
-            .map(Color.init(packedRGB:))
+    final class StripView: NSView {
+        private let gradient = CAGradientLayer()
+        private var shown: (effect: SegmentEffect, zones: Int, animated: Bool)?
+
+        /// Keyframes per second. The render server interpolates between them,
+        /// so this sets how faithful fast patterns are, not how smooth they look.
+        private static let keyframeRate = 15.0
+
+        /// How long one loop lasts. A whole number of the pattern's periods, so
+        /// cyclic patterns loop without a seam; the noise-driven ones (twinkle,
+        /// fire) are not cyclic, and this is long enough that the jump back
+        /// reads as one more flicker.
+        private static let minimumLoop = 8.0
+
+        /// A moment far enough into the cycle that every pattern has something
+        /// to show. At zero a comet has not left the first section yet.
+        private static let stillFrame = 1.5
+
+        override init(frame: NSRect) {
+            super.init(frame: frame)
+            wantsLayer = true
+            gradient.startPoint = CGPoint(x: 0, y: 0.5)
+            gradient.endPoint = CGPoint(x: 1, y: 0.5)
+            layer?.addSublayer(gradient)
+        }
+
+        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+        override func layout() {
+            super.layout()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            gradient.frame = bounds
+            CATransaction.commit()
+        }
+
+        func show(_ effect: SegmentEffect, zones: Int, animated: Bool) {
+            if let shown, shown.effect == effect, shown.zones == zones, shown.animated == animated {
+                return
+            }
+            shown = (effect, zones, animated)
+
+            let count = max(1, zones)
+            // Stops at the *centre* of each section, matching ``LightPreview``.
+            // A gradient needs two stops, so a single section is drawn twice.
+            let stops = max(2, count)
+            gradient.locations = (0..<stops).map { NSNumber(value: (Double($0) + 0.5) / Double(stops)) }
+
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            defer { CATransaction.commit() }
+            gradient.removeAllAnimations()
+
+            guard animated else {
+                gradient.colors = Self.frame(effect, zones: count, stops: stops, at: Self.stillFrame)
+                return
+            }
+
+            let period = max(0.1, Double(effect.period.components.seconds)
+                              + Double(effect.period.components.attoseconds) / 1e18)
+            let loop = period * (Self.minimumLoop / period).rounded(.up)
+            let frames = max(2, Int((loop * Self.keyframeRate).rounded()))
+            // Start where the clock is, so a chip that is rebuilt (a knob moved)
+            // carries on from the same point in the pattern as before.
+            let start = Date().timeIntervalSinceReferenceDate
+            let values = (0...frames).map { index in
+                Self.frame(effect, zones: count, stops: stops,
+                           at: start + loop * Double(index) / Double(frames))
+            }
+
+            let animation = CAKeyframeAnimation(keyPath: "colors")
+            animation.values = values
+            animation.duration = loop
+            animation.repeatCount = .infinity
+            animation.calculationMode = .linear
+            animation.isRemovedOnCompletion = false
+            gradient.colors = values[0]
+            gradient.add(animation, forKey: "colors")
+        }
+
+        private static func frame(_ effect: SegmentEffect, zones: Int, stops: Int,
+                                  at time: TimeInterval) -> [CGColor] {
+            let colors = effect.colors(zones: zones, at: time).map(cgColor)
+            return colors.count >= stops ? colors : Array(repeating: colors[0], count: stops)
+        }
+
+        /// sRGB, as ``Color/init(packedRGB:)`` is, for the same reason.
+        private static func cgColor(_ rgb: Int) -> CGColor {
+            CGColor(srgbRed: CGFloat((rgb >> 16) & 0xFF) / 255,
+                    green: CGFloat((rgb >> 8) & 0xFF) / 255,
+                    blue: CGFloat(rgb & 0xFF) / 255,
+                    alpha: 1)
+        }
     }
 }
 

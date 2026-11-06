@@ -33,22 +33,37 @@ private struct MenuBarLabel: View {
     }
 }
 
+/// Watches only the two values the icon shows, not the whole controller.
+///
+/// Every redraw of a status item is re-snapshotted by AppKit for the menu bar
+/// on each display. Observing the controller meant that happened for every
+/// change to anything — five times a second while an effect or screen matching
+/// ran, for an icon that had not changed.
 private struct ConnectedMenuBarLabel: View {
-    @ObservedObject var controller: LightController
+    let controller: LightController
+
+    @State private var isConnected = false
+    @State private var isOn = false
 
     var body: some View {
         Image(systemName: symbol)
             .accessibilityLabel(accessibilityLabel)
+            .onReceive(controller.$status.map { $0 == .connected }.removeDuplicates()) {
+                isConnected = $0
+            }
+            .onReceive(controller.$state.map(\.isOn).removeDuplicates()) {
+                isOn = $0
+            }
     }
 
     private var symbol: String {
-        guard controller.status == .connected else { return "lightbulb.slash" }
-        return controller.state.isOn ? "lightbulb.fill" : "lightbulb"
+        guard isConnected else { return "lightbulb.slash" }
+        return isOn ? "lightbulb.fill" : "lightbulb"
     }
 
     private var accessibilityLabel: LocalizedStringKey {
-        guard controller.status == .connected else { return "Light offline" }
-        return controller.state.isOn ? "Light on" : "Light off"
+        guard isConnected else { return "Light offline" }
+        return isOn ? "Light on" : "Light off"
     }
 }
 

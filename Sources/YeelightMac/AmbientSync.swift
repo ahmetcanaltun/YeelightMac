@@ -78,7 +78,15 @@ final class AmbientSync: ObservableObject {
     /// Outlives the run that produced it. Stopping an effect leaves its last
     /// frame on the light, so clearing this would replace something true with
     /// nothing.
-    @Published private(set) var previewColors: [Int] = []
+    ///
+    /// Published from ``frame``, not from here: everything that observes this
+    /// object would otherwise be rebuilt five times a second while a stream
+    /// runs, for a change only the light line draws.
+    var previewColors: [Int] { frame.colors }
+
+    /// The preview frames, as their own observable so only the view that
+    /// draws them subscribes to them.
+    let frame = PreviewFrame()
     /// What is being asked for, which is known before the channel is open and
     /// therefore before ``mode``. The UI shows which effect is selected from it.
     @Published private(set) var source: Source = .screen
@@ -372,7 +380,7 @@ final class AmbientSync: ObservableObject {
         let now = ContinuousClock.now
         if let lastPreview, now - lastPreview < Self.previewInterval { return }
         lastPreview = now
-        previewColors = colors
+        frame.colors = colors
     }
 
     /// One frame of section colours, over whichever channel is open.
@@ -520,3 +528,8 @@ private extension Duration {
     }
 }
 
+/// The colours last sent to the light, at the throttled preview rate.
+@MainActor
+final class PreviewFrame: ObservableObject {
+    @Published fileprivate(set) var colors: [Int] = []
+}
