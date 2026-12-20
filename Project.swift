@@ -28,11 +28,23 @@ func entitlements(_ file: String) -> Entitlements? {
     isSigned ? .file(path: .relativeToRoot(file)) : nil
 }
 
+// The release command overrides these for the archive. Keep the app and
+// its extension on the same marketing version and build number.
+let versionInfo: [String: Plist.Value] = [
+    "CFBundleShortVersionString": "$(MARKETING_VERSION)",
+    "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)"
+]
+
 let project = Project(
     name: "YeelightMac",
     // Local path while the package and the app move together; switched to the
     // remote URL and a version once the API settles.
     packages: [.package(path: "../YeelightKit")],
+    settings: .settings(base: [
+        "MARKETING_VERSION": "1.0",
+        "CURRENT_PROJECT_VERSION": "1",
+        "ENABLE_HARDENED_RUNTIME": "YES"
+    ]),
     targets: [
         .target(
             name: "YeelightMac",
@@ -40,7 +52,7 @@ let project = Project(
             product: .app,
             bundleId: "com.ahmetaltun.yeelightmac",
             deploymentTargets: .macOS("26.0"),
-            infoPlist: .extendingDefault(with: [
+            infoPlist: .extendingDefault(with: versionInfo.merging([
                 // Not an LSUIElement any more: the app has a real desktop window,
                 // so it belongs in the Dock and in Cmd-Tab. The menu bar item
                 // stays alongside it.
@@ -51,7 +63,7 @@ let project = Project(
                 "NSLocalNetworkUsageDescription":
                     "YeelightMac searches your local network for Yeelight devices and controls them directly, without going through the cloud.",
                 "NSBonjourServices": ["_yeelight._tcp"]
-            ]),
+            ]) { $1 }),
             sources: ["Sources/YeelightMac/**", "Sources/Shared/**"],
             resources: ["Sources/YeelightMac/Resources/**"],
             entitlements: entitlements("YeelightMac.entitlements"),
@@ -63,7 +75,8 @@ let project = Project(
             // segmented controls take the accent colour, and a `.tint` broad
             // enough to reach them would also fill every glass button.
             settings: .settings(base: signing.merging(
-                ["ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor"]) { $1 })
+                ["ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+                 "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon"]) { $1 })
         ),
         .target(
             name: "YeelightWidgetExtension",
@@ -71,12 +84,16 @@ let project = Project(
             product: .appExtension,
             bundleId: "com.ahmetaltun.yeelightmac.widget",
             deploymentTargets: .macOS("26.0"),
-            infoPlist: .extendingDefault(with: [
+            infoPlist: .extendingDefault(with: versionInfo.merging([
                 "NSExtension": [
                     "NSExtensionPointIdentifier": "com.apple.widgetkit-extension"
                 ]
-            ]),
+            ]) { $1 }),
             sources: ["Sources/YeelightWidget/**", "Sources/Shared/**"],
+            resources: [
+                "Sources/YeelightWidget/Resources/**",
+                "Sources/YeelightMac/Resources/Assets.xcassets"
+            ],
             entitlements: entitlements("YeelightWidget.entitlements"),
             settings: .settings(base: signing)
         ),

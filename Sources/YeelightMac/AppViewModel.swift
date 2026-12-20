@@ -5,6 +5,7 @@
 
 import SwiftUI
 import Combine
+import WidgetKit
 import YeelightKit
 import os.log
 
@@ -74,6 +75,7 @@ final class AppViewModel: ObservableObject {
 
     deinit {
         retryTask?.cancel()
+        for observer in widgetObservers { DistributedNotificationCenter.default().removeObserver(observer) }
     }
 
     // MARK: - Discovery
@@ -366,6 +368,8 @@ final class AppViewModel: ObservableObject {
             forName: NSApplication.willTerminateNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
+                self?.widgetSubscription?.cancel()
+                Self.publishWidget(.offline)
                 self?.controller?.releaseConnection(timeout: Self.sleepCommandTimeout)
             }
         }
@@ -479,25 +483,52 @@ final class AppViewModel: ObservableObject {
 
     // MARK: - Widget
 
-    /// The widget runs in its own process and cannot reach the light, so its
-    /// intents only post a request. This is the half that performs it.
+    private var widgetSubscription: AnyCancellable?
+    private var widgetObservers: [NSObjectProtocol] = []
+
+    private static func publishWidget(_ snapshot: WidgetBridge.Snapshot) {
+        WidgetBridge.write(snapshot)
+        WidgetCenter.shared.reloadTimelines(ofKind: WidgetBridge.kind)
+    }
+
     private func observeWidgetIntents() {
-        let center = DistributedNotificationCenter.default()
-
-        center.addObserver(forName: WidgetBridge.Notification.toggle,
-                           object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let controller = self?.controller else { return }
-                controller.setPower(!controller.state.isOn)
+        // Only the selected controller can update the desktop. In particular,
+        // disconnecting the previous one must not overwrite the new light.
+        widgetSubscription = $controller
+            .map { controller -> AnyPublisher<WidgetBridge.Snapshot, Never> in
+                guard let controller else { return Just(.offline).eraseToAnyPublisher() }
+                // A per-selection token keeps LAN identifiers out of distributed
+                // notifications and invalidates controls after a relaunch.
+                let selectionID = UUID().uuidString
+                return Publishers.CombineLatest4(controller.$device, controller.$state,
+                                                 controller.$status, controller.$stateLoaded)
+                    .map { device, state, status, loaded in
+                        WidgetBridge.Snapshot(isOn: state.isOn, brightness: state.brightness,
+                            deviceName: device.title, isConnected: status == .connected && loaded,
+                            deviceID: selectionID, supportsBrightness: device.supports(.setBright),
+                            isLightBar: ProductFacts.usesMonitorLightIcon(for: device))
+                    }
+                    .eraseToAnyPublisher()
             }
-        }
+            .switchToLatest()
+            .removeDuplicates()
+            .sink { Self.publishWidget($0) }
 
-        center.addObserver(forName: WidgetBridge.Notification.setBrightness,
-                           object: nil, queue: .main) { [weak self] note in
-            MainActor.assumeIsolated {
-                guard let controller = self?.controller,
-                      let value = note.userInfo?["brightness"] as? Int else { return }
-                controller.setBrightness(value)
+        let center = DistributedNotificationCenter.default()
+        widgetObservers = WidgetBridge.Action.allCases.map { action in
+            center.addObserver(forName: action.notification, object: nil, queue: .main) { [weak self] note in
+                guard let target = note.object as? String else { return }
+                MainActor.assumeIsolated {
+                    guard let self, let controller = self.controller,
+                          controller.status == .connected,
+                          controller.stateLoaded, WidgetBridge.read().allows(action, target: target)
+                    else { return }
+                    switch action {
+                    case .toggle: controller.setPower(!controller.state.isOn)
+                    case .brighter: self.stepBrightness(by: 10)
+                    case .dimmer: self.stepBrightness(by: -10)
+                    }
+                }
             }
         }
     }

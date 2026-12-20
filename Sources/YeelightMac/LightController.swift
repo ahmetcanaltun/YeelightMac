@@ -5,7 +5,6 @@
 
 import Foundation
 import Combine
-import WidgetKit
 import YeelightKit
 import os.log
 
@@ -137,9 +136,6 @@ final class LightController: ObservableObject {
 
     /// How long after the last key press a stepped value counts as let go.
     private static let stepSettleTime = Duration.milliseconds(300)
-
-    /// What the widget was last told, so an unchanged state is not republished.
-    private var lastPublishedToWidget: WidgetBridge.Snapshot?
 
     /// Matches the light to the screen. Owned here because it needs the same
     /// control connection — music mode's handshake goes over it.
@@ -441,7 +437,6 @@ final class LightController: ObservableObject {
                     // minute is not lost for the session.
                     self.scheduleRetry()
                 }
-                self.publishToWidget()
             }
         }
     }
@@ -489,7 +484,6 @@ final class LightController: ObservableObject {
         // brightness too.
         let holding = Set(held.keys).union(gated.map(\.field))
         state = state.merging(snapshot, ignoringSliders: isUserEditing, holding: holding)
-        publishToWidget()
 
         // Switched on at the lamp: what was kept goes out now. Switched on by
         // something of ours that set its own values — a preset, a flow, the
@@ -524,7 +518,6 @@ final class LightController: ObservableObject {
         let wasOn = state.isOn
         state.isOn = on // optimistic, so the toggle does not lag the network
         hold(.isOn)
-        publishToWidget()
         perform { try await $0.setPower(on) }
         // Queued behind the power, so they reach a light that is on.
         if on { sendGated(main: true) }
@@ -535,7 +528,6 @@ final class LightController: ObservableObject {
     func setBrightness(_ value: Int, pacing: Pacing = .final) {
         if state.brightness != value { state.brightness = value }
         hold(.brightness)
-        publishToWidget()
         pace(.brightness, value, pacing: pacing, canSend: { $0.state.isOn }) {
             try await $0.setBrightness($1, duration: $2)
         }
@@ -653,7 +645,6 @@ final class LightController: ObservableObject {
             state.isOn = true
             hold(.isOn)
         }
-        publishToWidget()
 
         perform { connection in
             if usesBackground {
@@ -703,7 +694,6 @@ final class LightController: ObservableObject {
                 hold(.backgroundIsOn)
             }
         }
-        publishToWidget()
 
         let device = self.device
         let segments = preset.segments
@@ -749,7 +739,6 @@ final class LightController: ObservableObject {
         // Optimistic: the device only reports `delayoff` when it next tells us
         // something, and a timer that shows nothing looks like it failed.
         sleepTimerEnds = Date().addingTimeInterval(TimeInterval(minutes * 60))
-        publishToWidget()
 
         perform { try await $0.setScene(.autoDelayOff(brightness: level, minutes: minutes)) }
     }
@@ -824,7 +813,6 @@ final class LightController: ObservableObject {
         // on the wrong one leaves the flow refused and the room dark.
         let endpointIsBackground = device.endpoint(for: flow) == .background
         if endpointIsBackground { state.backgroundIsOn = true } else { state.isOn = true }
-        publishToWidget()
 
         perform { connection in
             // A flow is a colour command, and the device refuses colour while the
@@ -1149,27 +1137,6 @@ final class LightController: ObservableObject {
         logger.log(level: level, "\(message, privacy: .public)")
         logs.append("[\(Date().formatted(date: .omitted, time: .standard))] \(message)")
         if logs.count > 100 { logs.removeFirst() }
-    }
-
-    /// Publishes to the widget, but only when it would show something different.
-    ///
-    /// This is called from every device notification, and a light being streamed
-    /// to reports several times a second — each one previously meant a write and
-    /// an XPC reload on the main actor, for a widget that displays power and
-    /// brightness and is throttled by the system anyway.
-    private func publishToWidget() {
-        let snapshot = WidgetBridge.Snapshot(isOn: state.isOn,
-                                             brightness: state.brightness,
-                                             deviceName: device.title,
-                                             isConnected: status == .connected)
-        guard snapshot != lastPublishedToWidget else { return }
-        lastPublishedToWidget = snapshot
-
-        WidgetBridge.write(isOn: snapshot.isOn,
-                           brightness: snapshot.brightness,
-                           deviceName: snapshot.deviceName,
-                           isConnected: snapshot.isConnected)
-        WidgetCenter.shared.reloadAllTimelines()
     }
 }
 
