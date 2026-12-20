@@ -16,11 +16,34 @@ build/
 Tuist/Dependencies/
 Derived/
 
-# Python (artık kullanılmıyor)
+# Python
 __pycache__/
 *.pyc
 venv/
 .env
+.env.*
+!.env.example
+
+# Local macOS release configuration
+/mac-release.json
+
+# Apple signing certificates, keys, and provisioning profiles
+*.p12
+*.p8
+*.pem
+*.pfx
+*.certSigningRequest
+*.csr
+*.keychain
+*.keychain-db
+*.cer
+*.key
+*.mobileprovision
+*.provisionprofile
+
+# macOS release artifacts
+*.dmg
+*.xcarchive
 
 # Local working notes, not part of the repository
 ISSUES.md

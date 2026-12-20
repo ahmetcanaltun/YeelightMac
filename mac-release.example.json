@@ -1,0 +1,16 @@
+{
+  "scheme": "YeelightMac",
+  "workspace": "YeelightMac.xcworkspace",
+  "team": "XXXXXXXXXX",
+  "bundle_id": "com.ahmetaltun.yeelightmac",
+  "repository": "your-github-login/YeelightMac",
+  "github_user": "your-github-login",
+  "tuist": true,
+  "packages": [
+    "../YeelightKit"
+  ],
+  "architectures": [
+    "arm64",
+    "x86_64"
+  ]
+}
