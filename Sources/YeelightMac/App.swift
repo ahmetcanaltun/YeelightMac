@@ -8,7 +8,7 @@
 import SwiftUI
 
 /// Identifier for the main desktop window, shared between the scene declaration
-/// and the views that open it via `openWindow`. Settings are a tab of this
+/// and the views that open it via `openWindow`. Settings are a page of this
 /// window rather than a window of their own.
 enum MainWindow {
     static let id = "main"
@@ -98,13 +98,15 @@ struct YeelightMacApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var appViewModel = AppViewModel()
     @StateObject private var settings = AppSettings.shared
-    @StateObject private var router = PanelRouter()
+    @StateObject private var router = WindowRouter()
     @StateObject private var presets = PresetStore()
     @StateObject private var layout = PanelLayout()
+    @StateObject private var ledger = EffectLedger()
 
     var body: some Scene {
-        // Both scenes are the same panel. The window exists for people who would
-        // rather not hold a popover open, not because it can do more.
+        // Two surfaces with different jobs: the window has everything, a page
+        // per subject; the popover has what is done daily, one press or one
+        // drag each.
         Window("YeelightMac", id: MainWindow.id) {
             MainWindowView()
                 .environmentObject(appViewModel)
@@ -112,25 +114,50 @@ struct YeelightMacApp: App {
                 .environmentObject(router)
                 .environmentObject(presets)
                 .environmentObject(layout)
+                .environmentObject(ledger)
         }
-        // The panel has one width and sizes its own height, so a resizable
-        // window would only ever be a panel with empty space beside it.
-        .windowResizability(.contentSize)
+        .defaultSize(width: 860, height: 600)
+        .windowResizability(.contentMinSize)
         .commands {
-            CommandGroup(replacing: .newItem) {} // nothing to create
+            CommandGroup(replacing: .newItem) {}
+            PageCommands(router: router)
         }
 
         MenuBarExtra {
-            PanelView(isPopover: true)
+            PopoverView()
                 .environmentObject(appViewModel)
                 .environmentObject(settings)
                 .environmentObject(router)
                 .environmentObject(presets)
                 .environmentObject(layout)
+                .environmentObject(ledger)
         } label: {
             MenuBarLabel(controller: appViewModel.controller)
         }
         .menuBarExtraStyle(.window)
     }
 
+}
+
+private struct PageCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+    let router: WindowRouter
+
+    var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") { show(.settings) }
+                .keyboardShortcut(",")
+        }
+        CommandGroup(after: .sidebar) {
+            ForEach(Array(WindowPage.allCases.enumerated()), id: \.element) { index, page in
+                Button(page.title) { show(page) }
+                    .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
+            }
+        }
+    }
+
+    private func show(_ page: WindowPage) {
+        router.page = page
+        openWindow(id: MainWindow.id)
+    }
 }

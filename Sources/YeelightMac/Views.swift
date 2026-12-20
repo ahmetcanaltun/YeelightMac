@@ -3,6 +3,7 @@
 //  YeelightMac
 //
 
+import Combine
 import SwiftUI
 import YeelightKit
 
@@ -66,63 +67,6 @@ struct PermissionCard: View {
     }
 }
 
-/// Screen matching. Nested `ObservableObject`, so it takes its own
-/// `@ObservedObject` rather than reaching through the controller.
-struct AmbientSection: View {
-    @ObservedObject var ambient: AmbientSync
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Space.medium) {
-            SectionLabel("SCREEN MATCH") {
-                // Not `isRunning`: the same object also drives our own effects,
-                // and this switch must not read as on because one is playing.
-                Toggle("", isOn: Binding(
-                    get: { ambient.isMatchingScreen },
-                    set: { $0 ? ambient.start(.screen) : ambient.stop() }
-                ))
-                .toggleStyle(.switch)
-                .controlSize(.mini)
-                .labelsHidden()
-                .accessibilityLabel("Match the light to the screen")
-            }
-
-            if ambient.needsScreenRecording {
-                PermissionCard(
-                    title: "Screen Recording is off",
-                    message: "Matching the light to your screen means reading what is on it, which macOS only allows with permission. Grant it in Privacy & Security, then switch this back on.",
-                    settings: PermissionCard.Pane.screenRecording,
-                    alternative: "Effects need no permission at all — they are generated here or run on the light itself.")
-            } else if let message = statusMessage {
-                Text(message)
-                    .role(.caption, tint: ambient.lastError == nil ? nil : .orange)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    private var statusMessage: LocalizedStringKey? {
-        if ambient.lastError != nil {
-            // The message is the device's or the system's, so it goes through
-            // `LocalizedStringKey(stringLiteral:)` unlocalized rather than
-            // pretending to be a translatable string.
-            return LocalizedStringKey(ambient.lastError ?? "")
-        }
-        switch ambient.mode {
-        case .segmented(let zones, true):
-            return "Matching \(zones) sections of the light to the screen, in real time."
-        case .segmented(let zones, false):
-            return "Matching \(zones) sections of the light, about once a second."
-        case .streaming:
-            return "Following the screen in real time."
-        case .paced:
-            return "This light has no fast channel, so colours fade over two seconds."
-        // An effect is running, so this section is idle and says what it does.
-        case .effect, nil:
-            return "Matches the light to the average colour of your screen."
-        }
-    }
-}
-
 /// Daylight tracking, where you can see whether it is doing anything.
 ///
 /// A switch on a settings page cannot answer "is this working?". The tracker
@@ -141,12 +85,15 @@ struct DaylightSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.medium) {
-            SectionLabel("DAYLIGHT") {
-                Toggle("", isOn: $settings.followDaylight)
+            HStack(spacing: Theme.Space.small) {
+                Text("Daylight")
+                    .font(.system(size: 13, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Toggle("Follow the time of day", isOn: $settings.followDaylight)
                     .toggleStyle(.switch)
-                    .controlSize(.mini)
+                    .tint(Theme.amber)
                     .labelsHidden()
-                    .accessibilityLabel("Follow the time of day")
             }
 
             if settings.followDaylight {
@@ -200,29 +147,6 @@ struct DaylightSection: View {
 
     private var tint: Color? {
         tracker.activity == .tracking ? .accentColor : nil
-    }
-}
-
-/// A section heading whose accessory is the light's own power switch.
-///
-/// Built on ``SectionLabel`` rather than laying out its own row, because there
-/// were two heading styles on one screen: this one at `.headline` and every
-/// other section at `.caption2` semibold. Two sizes for the same rank is the
-/// most visible way a panel reads as unconsidered.
-///
-/// The switch stays at its full size while the ambilight and daylight ones are
-/// `.mini`. That is not an oversight — those turn a feature on, this turns the
-/// light on, and it is the control the app exists for.
-struct SectionHeader: View {
-    let title: LocalizedStringKey
-    @Binding var isOn: Bool
-
-    var body: some View {
-        SectionLabel(title) {
-            Toggle("", isOn: $isOn)
-                .toggleStyle(.switch)
-                .labelsHidden()
-        }
     }
 }
 
@@ -308,6 +232,9 @@ func sliderGrabOffset(pressedAt x: CGFloat, value: Double, width: CGFloat) -> CG
 private struct SliderDrag: ViewModifier {
     @Binding var value: Double
     let width: CGFloat
+    /// Told when a drag starts and ends, the way `Slider`'s own
+    /// `onEditingChanged` is, so a paced slider knows a hand is on it.
+    var onEditingChanged: (Bool) -> Void = { _ in }
     let onCommit: () -> Void
 
     /// Set on the first change of a drag and cleared when it ends, so it also
@@ -326,12 +253,14 @@ private struct SliderDrag: ViewModifier {
                             grabOffset = sliderGrabOffset(pressedAt: drag.startLocation.x,
                                                           value: value,
                                                           width: width) ?? 0
+                            onEditingChanged(true)
                         }
                         value = sliderValue(at: drag.location.x - (grabOffset ?? 0),
                                             width: width)
                     }
                     .onEnded { _ in
                         grabOffset = nil
+                        onEditingChanged(false)
                         onCommit()
                     }
             )
@@ -341,8 +270,71 @@ private struct SliderDrag: ViewModifier {
 private extension View {
     func sliderDrag(value: Binding<Double>,
                     width: CGFloat,
+                    onEditingChanged: @escaping (Bool) -> Void = { _ in },
                     onCommit: @escaping () -> Void) -> some View {
-        modifier(SliderDrag(value: value, width: width, onCommit: onCommit))
+        modifier(SliderDrag(value: value, width: width,
+                            onEditingChanged: onEditingChanged, onCommit: onCommit))
+    }
+}
+
+/// A slider whose track is the thing it sets: warm to cool for a colour
+/// temperature, grey to vivid for a saturation.
+///
+/// The system `Slider` draws its own track and only takes one tint, so a
+/// gradient under it would be half-covered by the unfilled part. This is the
+/// same drag the colour sliders use, with a thumb shaped like the system
+/// slider's beside it — and with the keyboard and
+/// VoiceOver handled here, since a custom control gets neither for free.
+struct GradientSlider: View {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    /// One arrow-key or VoiceOver step, in the range's units.
+    let step: Double
+    let gradient: LinearGradient
+    var onEditingChanged: (Bool) -> Void = { _ in }
+
+    private var fraction: Binding<Double> {
+        Binding(get: { (value - range.lowerBound) / (range.upperBound - range.lowerBound) },
+                set: { value = range.lowerBound + $0 * (range.upperBound - range.lowerBound) })
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(gradient)
+                    .frame(height: 6)
+
+                // Plain rather than glass: this sits inside the popover's
+                // glass group, and glass on glass smears.
+                Capsule()
+                    .fill(.white)
+                    .frame(width: sliderThumbSize, height: 16)
+                    .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+                    .offset(x: fraction.wrappedValue * (geometry.size.width - sliderThumbSize))
+            }
+            .frame(maxHeight: .infinity)
+            .sliderDrag(value: fraction, width: geometry.size.width,
+                        onEditingChanged: onEditingChanged, onCommit: {})
+        }
+        .frame(height: 20)
+        .focusable()
+        .focusEffectDisabled()
+        .onKeyPress(.leftArrow) { nudge(-1); return .handled }
+        .onKeyPress(.rightArrow) { nudge(1); return .handled }
+        .accessibilityElement()
+        .accessibilityAddTraits(.allowsDirectInteraction)
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: nudge(1)
+            case .decrement: nudge(-1)
+            @unknown default: break
+            }
+        }
+    }
+
+    private func nudge(_ steps: Double) {
+        value = min(range.upperBound, max(range.lowerBound, value + steps * step))
     }
 }
 
@@ -480,17 +472,14 @@ struct SaturationSlider: View {
     }
 }
 
-/// Press and hover feedback for the app's own buttons.
+/// Press and hover feedback for a button that cannot be glass.
 ///
-/// Every custom control here is `.buttonStyle(.plain)`, which removes AppKit's
-/// highlight and puts nothing in its place: a preset chip was visually a label,
-/// and nothing happened between the click and the light changing — which over a
-/// LAN is long enough to click a second time.
-///
-/// Scale rather than a background change, because these four wrap four
-/// different shapes and one of them is a swatch showing the light's actual
-/// colour. Tinting that one would be the control lying about its own value.
-/// `0.96` on press; anything under `0.95` reads as a flinch.
+/// Chips and buttons are `.glass` now, which brings its own press response.
+/// What is left is the colour swatch: glass over it would tint the one control
+/// whose whole job is showing the light's actual colour, and `.plain` alone
+/// gives no sign that the click landed — which over a LAN is long enough to
+/// click a second time. So it scales instead: `0.96` on press; anything under
+/// `0.95` reads as a flinch.
 struct PressableButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         Pressable(configuration: configuration)
@@ -515,67 +504,3 @@ struct PressableButtonStyle: ButtonStyle {
         }
     }
 }
-
-struct PillButton: View {
-    let label: LocalizedStringKey
-    let isSelected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Text(label)
-                .role(.caption, tint: isSelected ? .white : .primary)
-                .padding(.horizontal, Theme.Space.medium)
-                .padding(.vertical, Theme.Space.tight)
-                .background(isSelected ? Color.accentColor : Theme.Fill.strong)
-                .clipShape(Capsule())
-        }
-        .buttonStyle(PressableButtonStyle())
-    }
-}
-
-/// One tappable thing to apply: a preset, a timer, an effect.
-///
-/// The `preview` slot is what an effect pill puts under its name — a strip of
-/// the colours it will actually produce. Optional rather than always present
-/// because a preset or a sleep timer has nothing to animate.
-struct ScenePill<Preview: View>: View {
-    let name: LocalizedStringKey
-    let icon: String
-    /// Filled in when this pill is the one currently running. Effects can be
-    /// switched between, so which is playing has to be visible.
-    var isActive = false
-    let action: () -> Void
-    @ViewBuilder var preview: () -> Preview
-
-    var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: Theme.Space.small) {
-                HStack(spacing: Theme.Space.small) {
-                    Image(systemName: icon)
-                    Text(name)
-                    Spacer(minLength: 0)
-                }
-                .role(.body)
-                preview()
-            }
-            .padding(.horizontal, Theme.Space.medium)
-            .padding(.vertical, Theme.Space.small)
-            .background(isActive ? Color.accentColor.opacity(0.25) : Theme.Fill.plain)
-            .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.medium))
-        }
-        .buttonStyle(PressableButtonStyle())
-        .accessibilityAddTraits(isActive ? .isSelected : [])
-    }
-}
-
-extension ScenePill where Preview == EmptyView {
-    init(name: LocalizedStringKey,
-         icon: String,
-         isActive: Bool = false,
-         action: @escaping () -> Void) {
-        self.init(name: name, icon: icon, isActive: isActive,
-                  action: action, preview: { EmptyView() })
-    }
-}
-

@@ -59,9 +59,12 @@ final class GlobalHotkeys {
             case .some(.downArrow): onBrightnessDown(); return true
             default: break
             }
+            // Held down, a toggle would flip the light on and off at the key
+            // repeat rate. The repeat is still swallowed, so it does not reach
+            // whatever has focus either.
             switch event.charactersIgnoringModifiers?.lowercased() {
-            case "l": onTogglePower()
-            case "e": onReplayLastEffect()
+            case "l": if !event.isARepeat { onTogglePower() }
+            case "e": if !event.isARepeat { onReplayLastEffect() }
             default: return false
             }
             return true

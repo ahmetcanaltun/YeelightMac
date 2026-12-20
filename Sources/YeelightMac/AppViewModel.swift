@@ -293,6 +293,11 @@ final class AppViewModel: ObservableObject {
     /// them.
     private static let wakeSettlingTime = Duration.seconds(3)
 
+    /// How long waking waits for the reconnect before giving up on restoring.
+    /// Room for the connect's own four-second deadline several times over,
+    /// on a Wi-Fi that is still rejoining.
+    private static let wakeConnectTimeout = Duration.seconds(15)
+
     /// How long the machine's sleep may be held up waiting for the light to
     /// answer. Long enough for a command on a local network, short enough that
     /// a light which has been unplugged does not delay anything anyone notices.
@@ -341,7 +346,12 @@ final class AppViewModel: ObservableObject {
 
     private func stepBrightness(by delta: Int) {
         guard let controller, controller.mainSupportsBrightness, controller.state.isOn else { return }
-        controller.setBrightness(min(100, max(1, controller.state.brightness + delta)))
+        let value = min(100, max(1, controller.state.brightness + delta))
+        // Held at the end of the range, the key repeat keeps asking for 100.
+        guard value != controller.state.brightness else { return }
+        // Paced like a slider's keyboard steps: a held chord repeats far faster
+        // than the device's sixty commands a minute.
+        controller.setBrightness(value, pacing: .step)
     }
 
     /// Hands the device's connection slot back on the way out.
@@ -420,13 +430,50 @@ final class AppViewModel: ObservableObject {
                 // spends a slot on nothing.
                 await controller.disconnect()
                 controller.connect()
-                try? await Task.sleep(for: Self.wakeSettlingTime)
+                // Waited for rather than guessed at: a fixed pause was too
+                // short on a slow Wi-Fi rejoin, so the restore went to a light
+                // still connecting and was lost, and needlessly long otherwise.
+                let connected = await Self.waitUntilConnected(controller, timeout: Self.wakeConnectTimeout)
+                guard connected else {
+                    // Queuing power commands on a connection that is not
+                    // there only turns them into error banners. The retry
+                    // schedule keeps trying; the light stays as sleep left it.
+                    if AppSettings.shared.followSleep, restore != nil {
+                        logger.warning("Light not reachable after waking; not restoring it")
+                    }
+                    return
+                }
             }
 
             guard AppSettings.shared.followSleep, let restore else { return }
             if restore.main { controller.setPower(true) }
             if restore.background { controller.setBackgroundPower(true) }
             logger.info("Light restored after waking")
+        }
+    }
+
+    /// Returns `true` once `controller` reports `.connected`, or `false` after
+    /// `timeout`, whichever comes first.
+    ///
+    /// `$status` publishes its current value on subscription, so a connect
+    /// that finished before this started is seen at once rather than waited
+    /// out. Whichever child finishes first cancels the other, which is what
+    /// ends the otherwise endless `values` sequence.
+    private static func waitUntilConnected(_ controller: LightController, timeout: Duration) async -> Bool {
+        await withTaskGroup(of: Bool.self) { group in
+            group.addTask { @MainActor in
+                for await status in controller.$status.values where status == .connected {
+                    return true
+                }
+                return false
+            }
+            group.addTask {
+                try? await Task.sleep(for: timeout)
+                return false
+            }
+            let connected = await group.next() ?? false
+            group.cancelAll()
+            return connected
         }
     }
 

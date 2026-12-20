@@ -176,12 +176,12 @@ final class SliderValueTests: XCTestCase {
 }
 
 
-// MARK: - Arranging the panel
+// MARK: - The popover's favourites
 
 @MainActor
 final class PanelLayoutTests: XCTestCase {
 
-    /// A domain of its own, so these do not read or overwrite the arrangement of
+    /// A domain of its own, so these do not read or overwrite the favourites of
     /// whoever is running the tests.
     private func freshDefaults(_ name: String = #function) -> UserDefaults {
         let suite = "PanelLayoutTests.\(name)"
@@ -189,78 +189,198 @@ final class PanelLayoutTests: XCTestCase {
         return UserDefaults(suiteName: suite)!
     }
 
-    func testSleepTimerStartsHiddenOnAFreshInstall() {
-        let layout = PanelLayout(defaults: freshDefaults())
-        XCTAssertTrue(layout.isHidden(.sleepTimer))
-        XCTAssertFalse(layout.isHidden(.presets))
+    private func titles(_ favourites: [Favourite]) -> [String] {
+        favourites.map {
+            switch $0 {
+            case .preset(let preset): preset.id
+            case .deviceEffect(let effect): "effect.\(effect.rawValue)"
+            case .livePattern(let pattern): "pattern.\(pattern.rawValue)"
+            }
+        }
     }
 
-    func testTurningTheSleepTimerOnSurvivesARelaunch() {
-        // The distinction this exists for: "never arranged" has to fall back to
-        // the defaults, but "arranged to show everything" is an empty set and
-        // must not be mistaken for the same thing.
+    func testAFreshInstallOffersTheApprovedRow() {
+        let layout = PanelLayout(defaults: freshDefaults())
+        let row = layout.favourites(presets: Preset.all, deviceEffects: true, livePatterns: true)
+        XCTAssertEqual(titles(row), ["work", "reading", "cozy", "effect.rainbow"])
+    }
+
+    func testALightWithoutColourIsNeverOfferedAnEffect() {
+        let layout = PanelLayout(defaults: freshDefaults())
+        let row = layout.favourites(presets: Preset.all, deviceEffects: false, livePatterns: false)
+        XCTAssertEqual(titles(row), ["work", "reading", "cozy"])
+    }
+
+    func testTheRowStopsAtFour() {
+        let layout = PanelLayout(defaults: freshDefaults())
+        layout.toggle(.preset(Preset.all[2]))                  // star Gaming
+        layout.toggle(.livePattern(.comet))                     // and a pattern
+        let row = layout.favourites(presets: Preset.all, deviceEffects: true, livePatterns: true)
+        XCTAssertEqual(row.count, PanelLayout.favouriteSlots)
+        XCTAssertEqual(titles(row), ["work", "reading", "gaming", "cozy"],
+                       "scenes come first, so a starred pattern waits for a free slot")
+    }
+
+    func testUnstarringMakesRoomInOrder() {
+        let layout = PanelLayout(defaults: freshDefaults())
+        layout.toggle(.preset(Preset.all[0]))                  // unstar Work
+        layout.toggle(.livePattern(.plasma))
+        let row = layout.favourites(presets: Preset.all, deviceEffects: true, livePatterns: true)
+        XCTAssertEqual(titles(row), ["reading", "cozy", "effect.rainbow", "pattern.plasma"])
+    }
+
+    func testASavedSceneIsACandidateWithoutBeingStarred() {
+        let layout = PanelLayout(defaults: freshDefaults())
+        layout.toggle(.preset(Preset.all[0]))
+        let saved = Preset.capturing(LightState(), segmentCount: nil, name: "Mine")
+        let row = layout.favourites(presets: Preset.all + [saved],
+                                    deviceEffects: false, livePatterns: false)
+        XCTAssertEqual(titles(row), ["reading", "cozy", saved.id])
+    }
+
+    func testAnArrangementSurvivesARelaunch() {
+        // "Never arranged" falls back to the defaults, but "arranged to offer
+        // everything" is an empty set and must not be mistaken for the same.
         let defaults = freshDefaults()
         let first = PanelLayout(defaults: defaults)
-        first.toggle(.sleepTimer)
-        XCTAssertTrue(first.isShowingEverything)
+        for id in first.hidden { first.toggle(element(id)) }
+        XCTAssertTrue(first.hidden.isEmpty)
 
         let second = PanelLayout(defaults: defaults)
-        XCTAssertFalse(second.isHidden(.sleepTimer))
-        XCTAssertTrue(second.isShowingEverything)
+        XCTAssertTrue(second.hidden.isEmpty)
+        XCTAssertTrue(second.isFavourite(.livePattern(.fire)))
     }
 
-    func testHidingAndShowingAPartOfASection() {
-        let layout = PanelLayout(defaults: freshDefaults())
-        layout.toggle(.mainTemperaturePresets)
-        XCTAssertTrue(layout.isHidden(.mainTemperaturePresets))
-        // The section it lives in is untouched.
-        XCTAssertFalse(layout.isHidden(.mainLight))
-
-        layout.toggle(.mainTemperaturePresets)
-        XCTAssertFalse(layout.isHidden(.mainTemperaturePresets))
-    }
-
-    func testShowEverythingClearsTheDefaultsToo() {
-        let layout = PanelLayout(defaults: freshDefaults())
-        layout.toggle(.presets)
-        layout.showEverything()
-        XCTAssertTrue(layout.isShowingEverything)
-        XCTAssertFalse(layout.isHidden(.sleepTimer))
-    }
-
-    func testEveryControlSectionHasAnElement() {
-        // The switch in the extension is exhaustive, so this is really checking
-        // that no two sections were given the same element by a copy-paste.
-        let elements = ControlSection.allCases.map(\.element.id)
-        XCTAssertEqual(Set(elements).count, ControlSection.allCases.count)
+    private func element(_ id: String) -> PanelElement {
+        let all = Preset.all.map(PanelElement.preset)
+            + DeviceEffect.allCases.map(PanelElement.deviceEffect)
+            + SegmentEffect.Pattern.allCases.map(PanelElement.livePattern)
+        return all.first { $0.id == id }!
     }
 
     func testEffectIdentifiersDoNotCollide() {
         let ids = DeviceEffect.allCases.map { PanelElement.deviceEffect($0).id }
             + SegmentEffect.Pattern.allCases.map { PanelElement.livePattern($0).id }
+            + Preset.all.map { PanelElement.preset($0).id }
         XCTAssertEqual(Set(ids).count, ids.count)
-        // The two families share several names — fire, ocean, police — so the
-        // prefixes are what keeps a colour flow from being turned off by hiding
-        // the live pattern of the same name.
+        // The two effect families share several names — fire, ocean, police —
+        // so the prefixes keep a colour flow from being unstarred by the live
+        // pattern of the same name.
         XCTAssertNotEqual(PanelElement.deviceEffect(.police).id,
                           PanelElement.livePattern(.alternate).id)
     }
+}
 
-    // MARK: - The two surfaces
+// MARK: - Which favourite is lit
 
-    func testTheWindowIgnoresTheArrangement() {
-        let layout = PanelLayout(defaults: freshDefaults())
-        layout.toggle(.presets)
-        XCTAssertFalse(layout.shows(.presets, on: .popover))
-        XCTAssertTrue(layout.shows(.presets, on: .window),
-                      "the window is the copy with room and shows everything")
+final class PresetMatchTests: XCTestCase {
+
+    private func state(on: Bool = true, brightness: Int, kelvin: Int,
+                       background: Bool = false, backgroundBrightness: Int = 50,
+                       backgroundRGB: Int? = nil) -> LightState {
+        var state = LightState()
+        state.isOn = on
+        state.brightness = brightness
+        state.colorTemperature = kelvin
+        state.backgroundIsOn = background
+        state.backgroundBrightness = backgroundBrightness
+        state.backgroundRGB = backgroundRGB
+        return state
     }
 
-    func testArrangingKeepsHiddenThingsOnScreenToBeSwitchedBackOn() {
-        let layout = PanelLayout(defaults: freshDefaults())
-        layout.toggle(.presets)
-        layout.isEditing = true
-        XCTAssertTrue(layout.shows(.presets, on: .popover))
-        XCTAssertTrue(layout.isHidden(.presets), "still off, just still reachable")
+    private var work: Preset { Preset.all.first { $0.id == "work" }! }
+    private var cozy: Preset { Preset.all.first { $0.id == "cozy" }! }
+
+    func testALightShowingThePresetMatchesIt() {
+        XCTAssertTrue(work.matches(state(brightness: 100, kelvin: 5000), hasBackground: true))
+    }
+
+    func testMovingAnythingItSetsBreaksTheMatch() {
+        XCTAssertFalse(work.matches(state(brightness: 99, kelvin: 5000), hasBackground: true))
+        XCTAssertFalse(work.matches(state(brightness: 100, kelvin: 4000), hasBackground: true))
+        XCTAssertFalse(work.matches(state(on: false, brightness: 100, kelvin: 5000),
+                                    hasBackground: true))
+        // Work switches the ambilight off, so a lit one is not Work.
+        XCTAssertFalse(work.matches(state(brightness: 100, kelvin: 5000, background: true),
+                                    hasBackground: true))
+    }
+
+    func testTheBackgroundHalfOnlyCountsWhereThereIsOne() {
+        let bulb = state(brightness: 30, kelvin: 2700)
+        XCTAssertFalse(cozy.matches(bulb, hasBackground: true))
+        XCTAssertTrue(cozy.matches(bulb, hasBackground: false))
+        XCTAssertTrue(cozy.matches(state(brightness: 30, kelvin: 2700, background: true,
+                                         backgroundBrightness: 30, backgroundRGB: 0xFF4500),
+                                   hasBackground: true))
+    }
+
+    // MARK: A bulb's own colour
+
+    private func bulb(rgb: Int, showsColor: Bool, brightness: Int = 70) -> LightState {
+        var state = LightState()
+        state.isOn = true
+        state.brightness = brightness
+        state.colorTemperature = 4000
+        state.rgb = rgb
+        state.mainShowsColor = showsColor
+        return state
+    }
+
+    func testCapturingABulbInColourModeKeepsTheColour() {
+        let preset = Preset.capturing(bulb(rgb: 0xFF0000, showsColor: true),
+                                      segmentCount: nil, name: "Red")
+        XCTAssertEqual(preset.main, .color(rgb: 0xFF0000, brightness: 70))
+        XCTAssertTrue(preset.matches(bulb(rgb: 0xFF0000, showsColor: true), hasBackground: false))
+    }
+
+    func testCapturingABulbInWhiteKeepsTheTemperature() {
+        let preset = Preset.capturing(bulb(rgb: 0xFF0000, showsColor: false),
+                                      segmentCount: nil, name: "White")
+        XCTAssertEqual(preset.main, .colorTemperature(kelvin: 4000, brightness: 70))
+    }
+
+    func testColourAndWhiteDoNotMatchEachOther() {
+        let red = Preset.capturing(bulb(rgb: 0xFF0000, showsColor: true),
+                                   segmentCount: nil, name: "Red")
+        // The same bulb, switched to white: its last colour is still reported
+        // but it is not what is showing.
+        XCTAssertFalse(red.matches(bulb(rgb: 0xFF0000, showsColor: false), hasBackground: false))
+        XCTAssertFalse(red.matches(bulb(rgb: 0x00FF00, showsColor: true), hasBackground: false))
+
+        let reading = Preset.all.first { $0.id == "reading" }!
+        var colourBulb = bulb(rgb: 0xFF0000, showsColor: true, brightness: 60)
+        XCTAssertFalse(reading.matches(colourBulb, hasBackground: false))
+        colourBulb.mainShowsColor = false
+        XCTAssertTrue(reading.matches(colourBulb, hasBackground: false))
+    }
+
+    func testTheReportedColourModeIsMerged() {
+        let colour = LightState().merging(YeelightState(properties: ["color_mode": "1"]),
+                                          ignoringSliders: false)
+        XCTAssertTrue(colour.mainShowsColor)
+        let white = colour.merging(YeelightState(properties: ["color_mode": "2"]),
+                                   ignoringSliders: false)
+        XCTAssertFalse(white.mainShowsColor)
+        // Not reported: unchanged, rather than assumed white.
+        XCTAssertTrue(colour.merging(YeelightState(properties: [:]), ignoringSliders: false)
+            .mainShowsColor)
+    }
+
+    // MARK: Names and storage
+
+    func testOnlyBuiltInNamesAreLookedUp() {
+        let saved = Preset.capturing(LightState(), segmentCount: nil, name: "Work")
+        XCTAssertFalse(saved.isBuiltIn)
+        XCTAssertTrue(Preset.all.allSatisfy(\.isBuiltIn))
+    }
+
+    func testAPresetSavedWithAnIconStillLoads() throws {
+        // Earlier versions stored an `icon` nothing draws any more.
+        let preset = Preset.capturing(LightState(), segmentCount: nil, name: "Old")
+        var json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(preset)) as! [String: Any]
+        json["icon"] = "star"
+        let data = try JSONSerialization.data(withJSONObject: json)
+        let decoded = try JSONDecoder().decode(Preset.self, from: data)
+        XCTAssertEqual(decoded, preset)
     }
 }

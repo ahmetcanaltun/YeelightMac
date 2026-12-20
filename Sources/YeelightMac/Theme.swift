@@ -20,7 +20,9 @@ import SwiftUI
 /// is all that lives here.
 enum Theme {
 
-    /// The step sizes. Every gap on screen is one of these five.
+    /// The step sizes. Every gap on screen is one of these four, plus the
+    /// popover's and the cards' own fine metrics where they follow the
+    /// approved design.
     ///
     /// Before this there were fourteen different paddings, most of them one or
     /// two points apart — differences nobody sees but every new view has to
@@ -32,30 +34,50 @@ enum Theme {
         static let small: CGFloat = 8
         /// Between sibling controls.
         static let medium: CGFloat = 12
-        /// The panel's own margin.
+        /// A page's own margin.
         static let large: CGFloat = 16
-        /// Between one section and the next.
-        static let section: CGFloat = 24
     }
 
-    /// Corner radii, one per size of thing: chips, cards, and the panel itself.
+    /// Corner radii, one per size of thing.
+    ///
+    /// Concentric on purpose: Liquid Glass reads as one material because every
+    /// corner inside a container is the container's corner minus the padding
+    /// between them. The popover's 12pt margin inside the system's own window
+    /// corner is what makes `group` 14 rather than a rounder-looking number.
     enum Radius {
+        /// Swatches, the segment chips, the colour pad's inner edge.
         static let small: CGFloat = 5
+        /// A card inside a group, a preview strip.
         static let medium: CGFloat = 8
+        /// The device glyph's tile, the colour pad.
         static let large: CGFloat = 11
+        /// A glass group: the sliders, the ambilight row, a window card.
+        static let group: CGFloat = 14
     }
+
+    /// The one colour that means "on".
+    ///
+    /// Warm amber, because what it marks is a light being lit — the power
+    /// button, the selected favourite, the active mode — and a blue "on" for a
+    /// lamp reads as the wrong thing glowing. Also the app's `AccentColor` in
+    /// the asset catalogue (same components), so the sidebar selection,
+    /// switches and segmented controls follow it without a `.tint` that would
+    /// also fill every glass button.
+    static let amber = Color(red: 0.97, green: 0.64, blue: 0.20)
 
     /// The two flat fills.
     ///
-    /// `Color.primary` at a low opacity rather than `.quaternary`: these sit on
-    /// `Material.ultraThin`, where the hierarchical styles are already lightened
-    /// by the vibrancy behind them and a "quaternary" block reads as almost
-    /// nothing. Being derived from `.primary` still means both invert with the
-    /// appearance, which a hardcoded grey would not.
+    /// Controls are glass (`glassEffect`, `.buttonStyle(.glass)`), which brings
+    /// its own fill, rim and vibrancy. These are for everything that must *not*
+    /// be glass: content — the unlit bar, a capability list, a preview strip's
+    /// empty track — and the window's cards, which hold glass controls and
+    /// would smear them if they were glass too (see `flatCard`). `Color.primary` at a low opacity rather than `.quaternary`, so
+    /// they invert with the appearance without being lightened a second time
+    /// by the vibrancy behind them.
     enum Fill {
-        /// A grouped block: pills, capability lists, the panel footer.
+        /// A grouped block: capability lists, the unlit light line.
         static let plain = Color.primary.opacity(0.06)
-        /// The same block, raised — a selected pill, a chosen segment.
+        /// The same block, raised — an unset segment, a selected swatch.
         static let strong = Color.primary.opacity(0.12)
     }
 
@@ -170,11 +192,5 @@ struct SectionLabel<Accessory: View>: View {
 extension SectionLabel where Accessory == EmptyView {
     init(_ title: LocalizedStringKey) {
         self.init(title: title, accessory: { EmptyView() })
-    }
-}
-
-extension SectionLabel {
-    init(_ title: LocalizedStringKey, @ViewBuilder accessory: @escaping () -> Accessory) {
-        self.init(title: title, accessory: accessory)
     }
 }

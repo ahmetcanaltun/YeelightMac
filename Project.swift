@@ -39,7 +39,7 @@ let project = Project(
             destinations: .macOS,
             product: .app,
             bundleId: "com.ahmetaltun.yeelightmac",
-            deploymentTargets: .macOS("14.0"),
+            deploymentTargets: .macOS("26.0"),
             infoPlist: .extendingDefault(with: [
                 // Not an LSUIElement any more: the app has a real desktop window,
                 // so it belongs in the Dock and in Cmd-Tab. The menu bar item
@@ -59,14 +59,18 @@ let project = Project(
                 .package(product: "YeelightKit"),
                 .target(name: "YeelightWidgetExtension")
             ],
-            settings: .settings(base: signing)
+            // Amber, matching `Theme.amber`: the sidebar selection, switches and
+            // segmented controls take the accent colour, and a `.tint` broad
+            // enough to reach them would also fill every glass button.
+            settings: .settings(base: signing.merging(
+                ["ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor"]) { $1 })
         ),
         .target(
             name: "YeelightWidgetExtension",
             destinations: .macOS,
             product: .appExtension,
             bundleId: "com.ahmetaltun.yeelightmac.widget",
-            deploymentTargets: .macOS("14.0"),
+            deploymentTargets: .macOS("26.0"),
             infoPlist: .extendingDefault(with: [
                 "NSExtension": [
                     "NSExtensionPointIdentifier": "com.apple.widgetkit-extension"
@@ -81,7 +85,7 @@ let project = Project(
             destinations: .macOS,
             product: .unitTests,
             bundleId: "com.ahmetaltun.yeelightmac.tests",
-            deploymentTargets: .macOS("14.0"),
+            deploymentTargets: .macOS("26.0"),
             sources: ["Tests/YeelightMacTests/**"],
             dependencies: [
                 .target(name: "YeelightMac"),

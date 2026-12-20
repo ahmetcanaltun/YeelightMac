@@ -1,6 +1,118 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Settings…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayarlar…"
+          }
+        }
+      }
+    },
+    "Copy visible entries": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy visible entries"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Görünen kayıtları kopyala"
+          }
+        }
+      }
+    },
+    "No matching entries": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching entries"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eşleşen kayıt yok"
+          }
+        }
+      }
+    },
+    "Search log": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search log"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Günlükte ara"
+          }
+        }
+      }
+    },
+    "%@ selected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ selected"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ seçili"
+          }
+        }
+      }
+    },
+    "%lld Kelvin": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Kelvin"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Kelvin"
+          }
+        }
+      }
+    },
+    "%lld degrees": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld degrees"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld derece"
+          }
+        }
+      }
+    },
     "%lld min": {
       "localizations": {
         "en": {
@@ -13,6 +125,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld dk"
+          }
+        }
+      }
+    },
+    "%lld saved lights": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld saved light"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld saved lights"
+                }
+              }
+            }
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld kayıtlı lamba"
+          }
+        }
+      }
+    },
+    "%lld%%": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld%%"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%%%lld"
+          }
+        }
+      }
+    },
+    "%lld-zone capture": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld-zone capture"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld bölgeli yakalama"
           }
         }
       }
@@ -65,23 +237,6 @@
         }
       }
     },
-    "AMBILIGHT": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AMBILIGHT"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ARKA IŞIK"
-          }
-        }
-      }
-    },
     "Accessibility is off": {
       "localizations": {
         "en": {
@@ -114,18 +269,18 @@
         }
       }
     },
-    "Add by IP": {
+    "Add by IP…": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add by IP"
+            "value": "Add by IP…"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "IP ile ekle"
+            "value": "IP ile Ekle…"
           }
         }
       }
@@ -146,18 +301,18 @@
         }
       }
     },
-    "All": {
+    "Allow…": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All"
+            "value": "Allow…"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tümü"
+            "value": "İzin Ver…"
           }
         }
       }
@@ -205,7 +360,55 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ambilight parlaklığı"
+            "value": "Arka ışık parlaklığı"
+          }
+        }
+      }
+    },
+    "Ambilight mode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambilight mode"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arka ışık modu"
+          }
+        }
+      }
+    },
+    "Ambilight off": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambilight off"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arka ışık kapalı"
+          }
+        }
+      }
+    },
+    "Ambilight on": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambilight on"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arka ışık açık"
           }
         }
       }
@@ -254,39 +457,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld bölüm ayrı ayrı canlandırılıyor. Uygulama kapanınca durur."
-          }
-        }
-      }
-    },
-    "Arrange Panel…": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arrange Panel…"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paneli Düzenle…"
-          }
-        }
-      }
-    },
-    "Back": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Back"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geri"
           }
         }
       }
@@ -419,6 +589,22 @@
         }
       }
     },
+    "Center": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Center"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orta"
+          }
+        }
+      }
+    },
     "Chase": {
       "localizations": {
         "en": {
@@ -431,6 +617,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kovalama"
+          }
+        }
+      }
+    },
+    "Choose a light to control.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a light to control."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontrol edilecek bir lamba seçin."
           }
         }
       }
@@ -499,18 +701,18 @@
         }
       }
     },
-    "Colouring a section by hand stops screen matching or an effect — all three write the same sections.": {
+    "Colour source": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Colouring a section by hand stops screen matching or an effect — all three write the same sections."
+            "value": "Colour source"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bir bölümü elle renklendirmek ekran eşlemeyi ya da efekti durdurur — üçü de aynı bölümlere yazar."
+            "value": "Renk kaynağı"
           }
         }
       }
@@ -627,22 +829,6 @@
         }
       }
     },
-    "Connection status: %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connection status: %@"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bağlantı durumu: %@"
-          }
-        }
-      }
-    },
     "Contrast": {
       "localizations": {
         "en": {
@@ -735,39 +921,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rahat"
-          }
-        }
-      }
-    },
-    "DAYLIGHT": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DAYLIGHT"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "GÜN IŞIĞI"
-          }
-        }
-      }
-    },
-    "DISPLAY LIGHT": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "DISPLAY LIGHT"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "EKRAN IŞIĞI"
           }
         }
       }
@@ -885,22 +1038,6 @@
         }
       }
     },
-    "Devices…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Devices…"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cihazlar…"
-          }
-        }
-      }
-    },
     "Disco": {
       "localizations": {
         "en": {
@@ -917,51 +1054,18 @@
         }
       }
     },
-    "Display Light": {
+    "Effect": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Display Light"
+            "value": "Effect"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ekran Işığı"
-          }
-        }
-      }
-    },
-    "Done": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Done"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bitti"
-          }
-        }
-      }
-    },
-    "EFFECTS": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "EFFECTS"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "EFEKTLER"
+            "value": "Efekt"
           }
         }
       }
@@ -994,6 +1098,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Burada üretilen efektler panel kapandıktan sonra da çalar. Lambanın kendisine verilen efektler zaten hep çalar — uygulamadan uzun yaşarlar."
+          }
+        }
+      }
+    },
+    "Effects need a light that can show a colour.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Effects need a light that can show a colour."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Efektler renk gösterebilen bir lamba ister."
           }
         }
       }
@@ -1078,6 +1198,22 @@
         }
       }
     },
+    "Fix…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fix…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düzelt…"
+          }
+        }
+      }
+    },
     "Follow the Mac to sleep": {
       "localizations": {
         "en": {
@@ -1122,6 +1258,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hem lambada hem ambilight’ta günü izliyor."
+          }
+        }
+      }
+    },
+    "Following the screen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Following the screen"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekranı izliyor"
           }
         }
       }
@@ -1206,6 +1358,22 @@
         }
       }
     },
+    "Give every section this section's colour": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give every section this section's colour"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her bölüme bu bölümün rengini ver"
+          }
+        }
+      }
+    },
     "Global keyboard shortcuts": {
       "localizations": {
         "en": {
@@ -1218,23 +1386,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Genel klavye kısayolları"
-          }
-        }
-      }
-    },
-    "Hide this": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide this"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bunu gizle"
           }
         }
       }
@@ -1267,6 +1418,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ton"
+          }
+        }
+      }
+    },
+    "Hue & Saturation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hue & Saturation"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ton ve Doygunluk"
           }
         }
       }
@@ -1319,22 +1486,6 @@
         }
       }
     },
-    "LIVE": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "LIVE"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "CANLI"
-          }
-        }
-      }
-    },
     "Language": {
       "localizations": {
         "en": {
@@ -1347,6 +1498,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dil"
+          }
+        }
+      }
+    },
+    "Left": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sol"
           }
         }
       }
@@ -1447,6 +1614,22 @@
         }
       }
     },
+    "Lights appear here as they answer discovery.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lights appear here as they answer discovery."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lambalar keşfe yanıt verdikçe burada görünür."
+          }
+        }
+      }
+    },
     "Lights appear here as they answer discovery. One that discovery cannot reach can be added by IP.": {
       "localizations": {
         "en": {
@@ -1459,6 +1642,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lambalar keşfe yanıt verdikçe burada belirir. Keşfin ulaşamadığı bir lamba IP ile eklenebilir."
+          }
+        }
+      }
+    },
+    "Live": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canlı"
           }
         }
       }
@@ -1511,22 +1710,6 @@
         }
       }
     },
-    "Log…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Log…"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Günlük…"
-          }
-        }
-      }
-    },
     "Lower lifts a mostly dark or grey desktop instead of leaving the light dim.": {
       "localizations": {
         "en": {
@@ -1539,6 +1722,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Düşük değer, çoğunlukla koyu ya da gri bir masaüstünde ışığı sönük bırakmak yerine aydınlatır."
+          }
+        }
+      }
+    },
+    "Main light": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Main light"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ana ışık"
           }
         }
       }
@@ -1559,22 +1758,6 @@
         }
       }
     },
-    "Match the light to the screen": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Match the light to the screen"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Işığı ekranla eşleştir"
-          }
-        }
-      }
-    },
     "Matches the light to the average colour of your screen.": {
       "localizations": {
         "en": {
@@ -1587,6 +1770,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Işığı ekranınızın ortalama rengiyle eşleştirir."
+          }
+        }
+      }
+    },
+    "Matching %lld sections of the light to the screen, in real time.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matching %lld sections of the light to the screen, in real time."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lambanın %lld bölümü ekrana gerçek zamanlı eşleniyor."
+          }
+        }
+      }
+    },
+    "Matching %lld sections of the light, about once a second.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matching %lld sections of the light, about once a second."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lambanın %lld bölümü yaklaşık saniyede bir eşleniyor."
           }
         }
       }
@@ -1607,18 +1822,34 @@
         }
       }
     },
-    "More": {
+    "Matching your screen": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "More"
+            "value": "Matching your screen"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Daha fazlası"
+            "value": "Ekranınıza uyuyor"
+          }
+        }
+      }
+    },
+    "Mode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mode"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mod"
           }
         }
       }
@@ -1667,6 +1898,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cihaz Yok"
+          }
+        }
+      }
+    },
+    "No ambilight": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No ambilight"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arka ışık yok"
+          }
+        }
+      }
+    },
+    "No colour on this light": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No colour on this light"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu lambada renk yok"
           }
         }
       }
@@ -1735,6 +1998,22 @@
         }
       }
     },
+    "No light selected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No light selected"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seçili lamba yok"
+          }
+        }
+      }
+    },
     "No lights found": {
       "localizations": {
         "en": {
@@ -1767,6 +2046,22 @@
         }
       }
     },
+    "None selected": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None selected"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seçili değil"
+          }
+        }
+      }
+    },
     "Not connected": {
       "localizations": {
         "en": {
@@ -1779,22 +2074,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bağlı değil"
-          }
-        }
-      }
-    },
-    "Nothing connected": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nothing connected"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bağlı bir şey yok"
           }
         }
       }
@@ -1815,18 +2094,18 @@
         }
       }
     },
-    "ON THE LIGHT": {
+    "Nothing has answered. If your lights are on, macOS may be blocking Local Network access.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "ON THE LIGHT"
+            "value": "Nothing has answered. If your lights are on, macOS may be blocking Local Network access."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "LAMBADA"
+            "value": "Hiçbir şey yanıt vermedi. Lambalarınız açıksa macOS Yerel Ağ erişimini engelliyor olabilir."
           }
         }
       }
@@ -1879,6 +2158,22 @@
         }
       }
     },
+    "On the light": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the light"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lambada"
+          }
+        }
+      }
+    },
     "Open System Settings": {
       "localizations": {
         "en": {
@@ -1895,18 +2190,18 @@
         }
       }
     },
-    "Open Window": {
+    "Open YeelightMac…": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Window"
+            "value": "Open YeelightMac…"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pencereyi aç"
+            "value": "YeelightMac'i Aç…"
           }
         }
       }
@@ -1923,22 +2218,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Girişte aç"
-          }
-        }
-      }
-    },
-    "PRESETS": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "PRESETS"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ÖN AYARLAR"
           }
         }
       }
@@ -2023,6 +2302,38 @@
         }
       }
     },
+    "Playing": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playing"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oynatılıyor"
+          }
+        }
+      }
+    },
+    "Playing an effect": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playing an effect"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Efekt oynatılıyor"
+          }
+        }
+      }
+    },
     "Police": {
       "localizations": {
         "en": {
@@ -2071,22 +2382,6 @@
         }
       }
     },
-    "Quit": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quit"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Çıkış"
-          }
-        }
-      }
-    },
     "Rainbow": {
       "localizations": {
         "en": {
@@ -2119,6 +2414,38 @@
         }
       }
     },
+    "Rear light": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rear light"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arka ışık"
+          }
+        }
+      }
+    },
+    "Rear light — select a segment to edit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rear light — select a segment to edit"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arka ışık — düzenlemek için bir bölüm seçin"
+          }
+        }
+      }
+    },
     "Reconnect to the light you used last. Without this the app waits until you pick one.": {
       "localizations": {
         "en": {
@@ -2131,6 +2458,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "En son kullandığınız lambaya yeniden bağlanır. Kapalıyken uygulama siz birini seçene kadar bekler."
+          }
+        }
+      }
+    },
+    "Reconnecting...": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnecting..."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeniden bağlanıyor..."
           }
         }
       }
@@ -2163,6 +2506,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kaldır"
+          }
+        }
+      }
+    },
+    "Remove from the menu bar": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove from the menu bar"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menü çubuğundan kaldır"
           }
         }
       }
@@ -2231,6 +2590,22 @@
         }
       }
     },
+    "Right": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sağ"
+          }
+        }
+      }
+    },
     "Right now: %lld K": {
       "localizations": {
         "en": {
@@ -2275,54 +2650,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lambanın kendisinde çalışır, uygulama kapansa da sürer — ama tüm lamba tek renk olur."
-          }
-        }
-      }
-    },
-    "SCREEN MATCH": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SCREEN MATCH"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "EKRAN EŞLEME"
-          }
-        }
-      }
-    },
-    "SECTIONS": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SECTIONS"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "BÖLÜMLER"
-          }
-        }
-      }
-    },
-    "SLEEP TIMER": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SLEEP TIMER"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "UYKU ZAMANLAYICISI"
           }
         }
       }
@@ -2423,6 +2750,38 @@
         }
       }
     },
+    "Screen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekran"
+          }
+        }
+      }
+    },
+    "Screen Match": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen Match"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekran Eşleme"
+          }
+        }
+      }
+    },
     "Screen Recording is off": {
       "localizations": {
         "en": {
@@ -2471,22 +2830,6 @@
         }
       }
     },
-    "Searching for devices": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Searching for devices"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cihazlar aranıyor"
-          }
-        }
-      }
-    },
     "Searching...": {
       "localizations": {
         "en": {
@@ -2531,54 +2874,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bölüm %lld"
-          }
-        }
-      }
-    },
-    "Section hue": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Section hue"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bölüm tonu"
-          }
-        }
-      }
-    },
-    "Section saturation": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Section saturation"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bölüm doygunluğu"
-          }
-        }
-      }
-    },
-    "Sections": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sections"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bölümler"
           }
         }
       }
@@ -2647,66 +2942,18 @@
         }
       }
     },
-    "Set color temperature to 2700K": {
+    "Set color temperature to %lldK": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Set color temperature to 2700K"
+            "value": "Set color temperature to %lldK"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Renk sıcaklığını 2700K yap"
-          }
-        }
-      }
-    },
-    "Set color temperature to 4000K": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Set color temperature to 4000K"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Renk sıcaklığını 4000K yap"
-          }
-        }
-      }
-    },
-    "Set color temperature to 6500K": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Set color temperature to 6500K"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Renk sıcaklığını 6500K yap"
-          }
-        }
-      }
-    },
-    "Set every section to the same colour": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Set every section to the same colour"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Her bölümü aynı renge ayarlar"
+            "value": "Renk sıcaklığını %lldK yap"
           }
         }
       }
@@ -2743,39 +2990,6 @@
         }
       }
     },
-    "Settings…": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Settings…"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ayarlar…"
-          }
-        }
-      }
-    },
-    "Show all": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Show all"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hepsini göster"
-          }
-        }
-      }
-    },
     "Show capabilities": {
       "localizations": {
         "en": {
@@ -2792,19 +3006,34 @@
         }
       }
     },
-    "Show this": {
-      "extractionState": "manual",
+    "Show in the menu bar": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show this"
+            "value": "Show in the menu bar"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bunu göster"
+            "value": "Menü çubuğunda göster"
+          }
+        }
+      }
+    },
+    "Sleep Timer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sleep Timer"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uyku Zamanlayıcısı"
           }
         }
       }
@@ -2853,6 +3082,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yayılım"
+          }
+        }
+      }
+    },
+    "Starred scenes and effects fill the menu bar's four favourite slots, in this order.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starred scenes and effects fill the menu bar's four favourite slots, in this order."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yıldızlı sahneler ve efektler, menü çubuğundaki dört favori yerini bu sırayla doldurur."
           }
         }
       }
@@ -2953,6 +3198,22 @@
         }
       }
     },
+    "Sync all": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync all"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hepsini eşitle"
+          }
+        }
+      }
+    },
     "Takes effect after a restart.": {
       "localizations": {
         "en": {
@@ -2965,6 +3226,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Yeniden başlatınca geçerli olur."
+          }
+        }
+      }
+    },
+    "Temperature": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temperature"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sıcaklık"
+          }
+        }
+      }
+    },
+    "This light has no background light to colour.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This light has no background light to colour."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu lambanın renklendirilecek bir arka ışığı yok."
+          }
+        }
+      }
+    },
+    "This light has no fast channel, so colours fade over two seconds.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This light has no fast channel, so colours fade over two seconds."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu ışığın hızlı kanalı yok, bu yüzden renkler iki saniyede geçiş yapar."
           }
         }
       }
@@ -2985,22 +3294,6 @@
         }
       }
     },
-    "This light has no music mode, so colours fade over two seconds.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This light has no music mode, so colours fade over two seconds."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bu ışıkta müzik modu yok, bu yüzden renkler iki saniyede geçiş yapar."
-          }
-        }
-      }
-    },
     "Time left on the sleep timer": {
       "localizations": {
         "en": {
@@ -3013,6 +3306,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uyku zamanlayıcısında kalan süre"
+          }
+        }
+      }
+    },
+    "Top half of the main display": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top half of the main display"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ana ekranın üst yarısı"
           }
         }
       }
@@ -3033,19 +3342,34 @@
         }
       }
     },
-    "Turn off what you don't use": {
-      "extractionState": "manual",
+    "Turn off": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Turn off what you don't use"
+            "value": "Turn off"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kullanmadıklarını kapat"
+            "value": "Kapat"
+          }
+        }
+      }
+    },
+    "Turn on": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aç"
           }
         }
       }
@@ -3195,6 +3519,22 @@
         }
       }
     },
+    "Whole light": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole light"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tüm lamba"
+          }
+        }
+      }
+    },
     "Without it the shortcuts still work while this app's own window is in front.": {
       "localizations": {
         "en": {
@@ -3255,6 +3595,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "YeelightMac ekranınızı eşleştirmek için Ekran Kaydı izni gerektiriyor."
+          }
+        }
+      }
+    },
+    "Your colours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your colours"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sizin renkleriniz"
           }
         }
       }

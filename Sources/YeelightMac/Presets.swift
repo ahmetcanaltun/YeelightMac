@@ -28,12 +28,13 @@ struct Preset: Identifiable, Codable, Equatable {
     let id: String
 
     /// A plain `String` rather than a `LocalizedStringKey`, which is not
-    /// storable. The four built-in names are catalogue keys and the user's are
-    /// their own words; ``displayName`` looks both up, and a name with no entry
-    /// comes back unchanged.
+    /// storable. The four built-in names are catalogue keys; the user's are
+    /// their own words and are shown as typed. See ``displayName``.
+    ///
+    /// Presets saved by earlier versions also carry an `icon`, which nothing
+    /// draws any more; the synthesized decoder ignores keys it does not know,
+    /// so they still load.
     var name: String
-
-    var icon: String
 
     /// Built-in presets cannot be renamed or deleted — there would be no way to
     /// get them back.
@@ -49,31 +50,35 @@ struct Preset: Identifiable, Codable, Equatable {
     /// rejected. See ``LightController/apply(_:)``.
     var segments: [Int]?
 
-    var displayName: LocalizedStringKey { LocalizedStringKey(name) }
+    /// Built-in names go through the catalogue; a user's name is shown
+    /// verbatim, so a scene they called "Work" is not quietly translated.
+    var displayName: Text {
+        isBuiltIn ? Text(LocalizedStringKey(name)) : Text(verbatim: name)
+    }
 
     static let all: [Preset] = [
-        Preset(id: "work", name: "Work", icon: "briefcase", isBuiltIn: true,
+        Preset(id: "work", name: "Work", isBuiltIn: true,
                main: .colorTemperature(kelvin: 5000, brightness: 100),
                background: .off),
 
-        Preset(id: "reading", name: "Reading", icon: "book", isBuiltIn: true,
+        Preset(id: "reading", name: "Reading", isBuiltIn: true,
                main: .colorTemperature(kelvin: 4000, brightness: 60),
                background: .off),
 
-        Preset(id: "gaming", name: "Gaming", icon: "gamecontroller", isBuiltIn: true,
+        Preset(id: "gaming", name: "Gaming", isBuiltIn: true,
                main: .colorTemperature(kelvin: 6500, brightness: 80),
                background: .scene(.color(rgb: 0x800080, brightness: 100))),
 
-        Preset(id: "cozy", name: "Cozy", icon: "cup.and.saucer", isBuiltIn: true,
+        Preset(id: "cozy", name: "Cozy", isBuiltIn: true,
                main: .colorTemperature(kelvin: 2700, brightness: 30),
                background: .scene(.color(rgb: 0xFF4500, brightness: 30)))
     ]
 
     /// The light exactly as it is now.
     ///
-    /// The main light is stored as a colour temperature because that is what
-    /// every light this app has met can do; a light whose main channel is RGB
-    /// keeps its colour in the ambilight half, which is where its colour lives.
+    /// The main light is kept the way it is showing: a colour if the device
+    /// reports it is in colour mode — a bulb set to red stays red — and a
+    /// colour temperature otherwise.
     static func capturing(_ state: LightState, segmentCount: Int?, name: String) -> Preset {
         let background: Background = state.backgroundIsOn
             ? .scene(.color(rgb: state.backgroundRGB ?? 0xFFFFFF,
@@ -91,13 +96,75 @@ struct Preset: Identifiable, Codable, Equatable {
                 ? state.segmentColors : nil
         }
 
+        let brightness = max(1, state.brightness)
+        let main: LightScene
+        if state.mainShowsColor, let rgb = state.rgb {
+            main = .color(rgb: rgb, brightness: brightness)
+        } else {
+            main = .colorTemperature(kelvin: state.colorTemperature, brightness: brightness)
+        }
+
         return Preset(id: UUID().uuidString,
                       name: name,
-                      icon: "star",
-                      main: .colorTemperature(kelvin: state.colorTemperature,
-                                              brightness: max(1, state.brightness)),
+                      main: main,
                       background: background,
                       segments: segments)
+    }
+}
+
+extension Preset {
+    /// Whether the light is showing this preset right now.
+    ///
+    /// Compared field by field against what the preset sets, so the favourite
+    /// that was pressed stays lit until something actually moves the light
+    /// away from it — and lights up on its own if the light gets there by
+    /// another route. `hasBackground` is false for a light with no ambilight,
+    /// where the preset's background half was never sent.
+    func matches(_ state: LightState, hasBackground: Bool) -> Bool {
+        guard state.isOn, state.brightness == main.brightness else { return false }
+        switch main {
+        case .color(let rgb, _):
+            guard state.mainShowsColor, state.rgb == rgb else { return false }
+        case .colorTemperature(let kelvin, _):
+            guard !state.mainShowsColor, state.colorTemperature == kelvin else { return false }
+        case .hsv, .autoDelayOff:
+            return false
+        }
+        if let segments, hasBackground, state.segmentColors != segments { return false }
+        guard hasBackground else { return true }
+
+        switch background {
+        case .off:
+            return !state.backgroundIsOn
+        case .scene(let scene):
+            guard state.backgroundIsOn, state.backgroundBrightness == scene.brightness else {
+                return false
+            }
+            if case .color(let rgb, _) = scene { return state.backgroundRGB == rgb }
+            return true
+        }
+    }
+
+    /// One line of what the preset does, for the window's scene cards:
+    /// "60% · 4000K · Ambilight off".
+    var summary: String {
+        var parts = ["\(main.brightness)%"]
+        if let kelvin = main.colorTemperature {
+            parts.append("\(kelvin)K")
+        } else if case .color(let rgb, _) = main {
+            parts.append(rgb.hexColour)
+        }
+        switch background {
+        case .off:
+            parts.append(String(localized: "Ambilight off"))
+        case .scene(let scene):
+            if case .color(let rgb, _) = scene {
+                parts.append(rgb.hexColour)
+            } else {
+                parts.append(String(localized: "Ambilight on"))
+            }
+        }
+        return parts.joined(separator: " · ")
     }
 }
 

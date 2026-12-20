@@ -3,6 +3,7 @@
 //  YeelightMac
 //
 
+import Combine
 import SwiftUI
 
 /// Preferences, as a sub-page of the panel.

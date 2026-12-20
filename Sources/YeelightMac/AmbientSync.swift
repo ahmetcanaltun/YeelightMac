@@ -137,6 +137,10 @@ final class AmbientSync: ObservableObject {
 
     private var cancellables: Set<AnyCancellable> = []
 
+    /// Told about every frame sent over the quota-limited control connection,
+    /// so the owner can count it against the same minute as its own commands.
+    var onControlSend: (() -> Void)?
+
     init(device: YeelightDevice, connection: YeelightConnection) {
         self.device = device
         self.connection = connection
@@ -225,6 +229,19 @@ final class AmbientSync: ObservableObject {
     /// Whether an effect of ours is playing, as opposed to nothing or the
     /// screen.
     var isPlayingEffect: Bool { isRunning && source == .effect }
+
+    /// Whether what is running sends over the quota-limited control
+    /// connection — the paced single colour, or sections without a UDP
+    /// session. Sliders must not add live values on top of that; see
+    /// ``LightController/Pacing``.
+    var streamsOverControlConnection: Bool {
+        guard isRunning else { return false }
+        switch mode {
+        case .paced: return true
+        case .segmented(_, let fast): return !fast
+        default: return false
+        }
+    }
 
     /// Changes the settings. A playing effect picks them up on its next frame,
     /// a stopped one keeps them for next time.
@@ -325,6 +342,7 @@ final class AmbientSync: ObservableObject {
             } else if let session {
                 try await session.setColor(rgb: color.rgb)
             } else {
+                onControlSend?()
                 try await connection.setColorOnAvailableEndpoint(
                     rgb: color.rgb,
                     effect: .smooth,
@@ -393,6 +411,7 @@ final class AmbientSync: ObservableObject {
             // No device seen so far has both segments and music mode — they are
             // opposite sides of the same split — so in practice this is the
             // quota-limited connection, paced accordingly by the caller.
+            onControlSend?()
             try await connection.setSegmentColors(colors)
         }
     }

@@ -59,6 +59,16 @@ final class ProductFactsTests: XCTestCase {
         XCTAssertEqual(ProductFacts.family(of: device(model: "LAMP15")), .lightBar)
     }
 
+    func testMonitorLightIconIsLimitedToLamp15RegardlessOfCase() {
+        XCTAssertTrue(ProductFacts.usesMonitorLightIcon(for: device(model: "lamp15")))
+        XCTAssertTrue(ProductFacts.usesMonitorLightIcon(for: device(model: "LAMP15")))
+
+        for model in ["lamp", "lamp14", "lamp16", "color4", "ceiling10", "desklamp"] {
+            XCTAssertFalse(ProductFacts.usesMonitorLightIcon(for: device(model: model)), model)
+        }
+        XCTAssertFalse(ProductFacts.usesMonitorLightIcon(for: device()))
+    }
+
     // MARK: - Symbols
 
     /// A symbol name that does not exist on this macOS draws an empty square,

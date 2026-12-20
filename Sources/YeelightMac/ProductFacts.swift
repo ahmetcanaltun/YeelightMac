@@ -23,6 +23,10 @@ import YeelightKit
 /// been seen advertising different method lists, so the model is never a
 /// substitute for asking when asking is possible.
 enum ProductFacts {
+    static func usesMonitorLightIcon(for device: YeelightDevice) -> Bool {
+        device.model?.lowercased() == "lamp15"
+    }
+
 
     /// Independently colourable sections of the light, when we have counted them.
     ///

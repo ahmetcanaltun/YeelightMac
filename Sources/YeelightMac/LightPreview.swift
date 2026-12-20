@@ -76,6 +76,103 @@ struct LightPreview: View {
     }
 }
 
+/// The light, drawn from whatever is actually driving it.
+///
+/// Order matters: the sections are the truth about what the light looks like
+/// right now, and the device's own reported colour is a second-hand description
+/// of a bar that may currently be three different colours.
+struct LightLine: View {
+    @ObservedObject var controller: LightController
+    /// The frames of a running effect or screen match, which reach here
+    /// without going through `controller.state`.
+    @ObservedObject var frame: PreviewFrame
+
+    var body: some View {
+        LightPreview(colors: colors, brightness: brightness)
+            // The light fades between colours — the protocol's own smooth
+            // effect — while this drawing of it used to cut. A spring rather
+            // than a fixed curve so a colour changed mid-fade carries on from
+            // where the line actually is instead of jumping to catch up.
+            //
+            // Not while an effect or screen matching is streaming, though: those
+            // publish a frame every 200 ms, so a 0.4 s spring restarted every
+            // 200 ms never settles, and an unsettled animation redraws the line
+            // and its blur — and lays out the whole panel — at the display's
+            // full refresh rate. Measured at 45-50% CPU for as long as an
+            // effect ran with the panel open.
+            .animation(controller.ambient.isRunning ? nil : .spring(duration: 0.4, bounce: 0),
+                       value: sections)
+            .animation(.spring(duration: 0.4, bounce: 0), value: brightness)
+            .animation(.spring(duration: 0.4, bounce: 0), value: controller.state.colorTemperature)
+    }
+
+    /// What the sections show: the live frame while something streams, the
+    /// recorded state otherwise.
+    private var sections: [Int] {
+        controller.ambient.isRunning && !frame.colors.isEmpty
+            ? frame.colors
+            : controller.state.segmentColors
+    }
+
+    /// Which half of the light the line is drawing.
+    ///
+    /// Chosen first, and both the colour and the brightness taken from it: a
+    /// bar with its ambilight switched off used to be drawn in the ambilight's
+    /// cached section colours at the main light's brightness — a light that
+    /// was not on, at a brightness that was not its own.
+    private enum Endpoint { case background, main, unlit }
+
+    private var endpoint: Endpoint {
+        let state = controller.state
+        if controller.hasBackgroundLight && state.backgroundIsOn { return .background }
+        if state.isOn { return .main }
+        return .unlit
+    }
+
+    /// Sections, frames and streamed colours all go to whichever endpoint
+    /// carries colour on this device: the background on a light bar, the main
+    /// light on a bulb.
+    private var streamsToBackground: Bool {
+        controller.device.colorMethod == .backgroundSetRGB
+    }
+
+    private var colors: [Color] {
+        let state = controller.state
+        switch endpoint {
+        case .background:
+            if streamsToBackground, !sections.isEmpty {
+                return sections.map(Color.init(packedRGB:))
+            }
+            return [Color(packedRGB: state.backgroundRGB ?? 0xFFFFFF)]
+        case .main, .unlit:
+            if !streamsToBackground, !sections.isEmpty {
+                return sections.map(Color.init(packedRGB:))
+            }
+            return [mainColour]
+        }
+    }
+
+    /// The main light's own colour: a bulb's RGB while it is in colour mode,
+    /// and otherwise its colour temperature drawn as the colour it is — the
+    /// same conversion the Daylight section uses, so 2700 K reads as warm here
+    /// too instead of as a white line.
+    private var mainColour: Color {
+        let state = controller.state
+        if controller.mainSupportsColor, state.mainShowsColor, let rgb = state.rgb {
+            return Color(packedRGB: rgb)
+        }
+        return Color(packedRGB: ColorConversion.rgb(kelvin: state.colorTemperature))
+    }
+
+    private var brightness: Double {
+        switch endpoint {
+        case .background: Double(controller.state.backgroundBrightness) / 100
+        case .main: Double(controller.state.brightness) / 100
+        case .unlit: 0
+        }
+    }
+}
+
 /// An effect, previewed at chip size.
 ///
 /// The colours come from ``SegmentEffect/colors(zones:at:)`` — the same call the

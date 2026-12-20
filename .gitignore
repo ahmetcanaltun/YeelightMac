@@ -15,7 +15,6 @@ build/
 .tuist-bin/
 Tuist/Dependencies/
 Derived/
-*/Derived/
 
 # Python (artık kullanılmıyor)
 __pycache__/
@@ -26,3 +25,6 @@ venv/
 # Local working notes, not part of the repository
 ISSUES.md
 fototest/
+
+# scripts/dev.sh build products, one per checkout
+.build/
